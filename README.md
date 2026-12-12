@@ -60,7 +60,9 @@ IMG=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline/images
 OPTEE=/home/citrus/t153/ATK-DLT153S-SDK/device/config/chips/t153/bin/optee_sun8iw22p1.bin
 
 # 1. Run open-source SPL to initialize 512 MiB DDR4 and return to FEL
+#    (patch eGON.BT0 -> eGON.FEL at 0x48008 so SPL knows it was invoked via FEL)
 ~/.local/bin/xfel write 0x48000 "$IMG/sunxi-spl.bin"
+~/.local/bin/xfel write32 0x48008 0x4c45462e
 ~/.local/bin/xfel exec 0x48000
 
 # 2. Load OP-TEE, U-Boot Proper, Linux zImage, DTB, and initramfs into DDR4
