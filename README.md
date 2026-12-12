@@ -57,23 +57,19 @@ With the board in FEL mode (zero flash modification):
 
 ```bash
 IMG=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline/images
-OPTEE=/home/citrus/t153/ATK-DLT153S-SDK/device/config/chips/t153/bin/optee_sun8iw22p1.bin
 
-# 1. Run open-source SPL to initialize 512 MiB DDR4 and return to FEL
-#    (patch eGON.BT0 -> eGON.FEL at 0x48008 so SPL knows it was invoked via FEL)
-~/.local/bin/xfel write 0x48000 "$IMG/sunxi-spl.bin"
-~/.local/bin/xfel write32 0x48008 0x4c45462e
-~/.local/bin/xfel exec 0x48000
+# 1. Initialize 512 MiB DDR4 via xfel
+~/.local/bin/xfel ddr atk-dlt153s
 
-# 2. Load OP-TEE, U-Boot Proper, Linux zImage, DTB, and initramfs into DDR4
-~/.local/bin/xfel write 0x42900000 "$OPTEE"
+# 2. Load 100% open-source U-Boot Proper (ARMv7 PSCI v1.0), Linux zImage, DTB, and initramfs into DDR4
 ~/.local/bin/xfel write 0x43500000 "$IMG/u-boot.bin"
 ~/.local/bin/xfel write 0x45000000 "$IMG/zImage"
 ~/.local/bin/xfel write 0x48000000 "$IMG/sun8i-t153-atk-dlt153s-nand.dtb"
 ~/.local/bin/xfel write 0x49000000 "$IMG/rootfs.cpio.gz"
+~/.local/bin/xfel exec 0x43500000
 ```
 
-Then boot via the scratchpad jump stub to OP-TEE (`0x42900000` -> `lr=0x43500000`) and at the U-Boot prompt:
+At the U-Boot prompt:
 
 ```text
 setenv initrd_high 0xffffffff
