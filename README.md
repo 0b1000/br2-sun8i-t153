@@ -13,13 +13,14 @@ Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)**
 Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-6.18.67` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:
 
 ```bash
+# 在 SDK 根目录执行
 make -C mainline/buildroot-2025.02.20 \
-  O=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20 \
+  O="$(pwd)/out/buildroot-mainline" \
+  BR2_EXTERNAL="$(pwd)/mainline/br2-sun8i-t153-2025.02.20" \
   alientek_atk_dlt153s_nand_defconfig
 
-make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_PACKAGE_OVERRIDE_FILE=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20/local.mk
+make -C out/buildroot-mainline \
+  BR2_PACKAGE_OVERRIDE_FILE="$(pwd)/mainline/br2-sun8i-t153-2025.02.20/local.mk" -j$(nproc)
 ```
 
 ### 2. Reproducible Upstream Tarball + Patchset Build
@@ -30,12 +31,13 @@ Omit `BR2_PACKAGE_OVERRIDE_FILE`. Buildroot downloads upstream Linux `v6.18.67` 
 - `board/alientek/atk-dlt153s-nand/patches/uboot/`
 
 ```bash
+# 在 SDK 根目录执行
 make -C mainline/buildroot-2025.02.20 \
-  O=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20 \
+  O="$(pwd)/out/buildroot-mainline" \
+  BR2_EXTERNAL="$(pwd)/mainline/br2-sun8i-t153-2025.02.20" \
   alientek_atk_dlt153s_nand_defconfig
 
-make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline -j$(nproc)
+make -C out/buildroot-mainline -j$(nproc)
 ```
 
 ## Generated Images (`out/buildroot-mainline/images/`)
@@ -58,17 +60,17 @@ make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline -j$(nproc)
 With the board in FEL mode (zero flash modification):
 
 ```bash
-IMG=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline/images
+IMG=out/buildroot-mainline/images
 
 # 1. Initialize 512 MiB DDR4 via xfel
-~/.local/bin/xfel ddr atk-dlt153s
+xfel ddr atk-dlt153s
 
 # 2. Load 100% open-source U-Boot Proper (ARMv7 PSCI v1.0), Linux zImage, DTB, and initramfs into DDR4
-~/.local/bin/xfel write 0x43500000 "$IMG/u-boot.bin"
-~/.local/bin/xfel write 0x45000000 "$IMG/zImage"
-~/.local/bin/xfel write 0x48000000 "$IMG/sun8i-t153-atk-dlt153s-nand.dtb"
-~/.local/bin/xfel write 0x49000000 "$IMG/rootfs.cpio.gz"
-~/.local/bin/xfel exec 0x43500000
+xfel write 0x43500000 "$IMG/u-boot.bin"
+xfel write 0x45000000 "$IMG/zImage"
+xfel write 0x48000000 "$IMG/sun8i-t153-atk-dlt153s-nand.dtb"
+xfel write 0x49000000 "$IMG/rootfs.cpio.gz"
+xfel exec 0x43500000
 ```
 
 At the U-Boot prompt:
