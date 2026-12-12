@@ -78,6 +78,6 @@ Then boot via the scratchpad jump stub to OP-TEE (`0x42900000` -> `lr=0x43500000
 ```text
 setenv initrd_high 0xffffffff
 setenv fdt_high 0xffffffff
-setenv bootargs "console=ttyS0,115200 earlycon=uart8250,mmio32,0x02600000 clk_ignore_unused rdinit=/sbin/init"
+setenv bootargs "console=ttyS0,115200 earlycon=uart8250,mmio32,0x02600000 clk_ignore_unused"
 bootz 0x45000000 0x49000000:<rootfs.cpio.gz_hex_size> 0x48000000
 ```
