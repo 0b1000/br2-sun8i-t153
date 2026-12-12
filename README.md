@@ -42,11 +42,13 @@ make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline -j$(nproc)
 
 | File | Description |
 | --- | --- |
-| `sunxi-spl.bin` | Open-source U-Boot SPL (SRAM `0x48000`, initializes DDR4 512 MiB) |
+| `sunxi-spl.bin` | Open-source U-Boot SPL (SRAM `0x40000`, initializes DDR4 512 MiB) |
 | `u-boot.bin` | Mainline U-Boot Proper (`0x43500000`) |
 | `u-boot-sunxi-with-spl.bin` | Combined SPL + U-Boot FIT image |
+| `u-boot-sunxi-with-spl.fit.fit` | U-Boot Proper FIT image (`mtd1` @ `0x40000`) |
+| `kernel.itb` | SHA256-verified FIT image containing `zImage` + DTB (`mtd3`) |
 | `zImage` | Mainline Linux `v6.18.67` compressed ARM kernel |
-| `sun8i-t153-atk-dlt153s-nand.dtb` | Device Tree with SPI-NAND `fixed-partitions` (`spl`, `uboot`, `env`, `ubi`) |
+| `sun8i-t153-atk-dlt153s-nand.dtb` | Device Tree with 5 SPI-NAND `fixed-partitions` (`spl`, `uboot`, `env`, `kernel`, `ubi`) |
 | `rootfs.cpio.gz` | Gzipped initramfs for zero-flash `xfel` RAM boot |
 | `rootfs.ubifs` / `rootfs.ubi` | SPI-NAND UBIFS/UBI image (`PEB=128KiB`, `Page=2048B`, `LEB=126976B`) |
 | `sdcard.img` | Bootable SD card image (`u-boot-sunxi-with-spl.bin` + ext4 rootfs) |
@@ -74,6 +76,6 @@ At the U-Boot prompt:
 ```text
 setenv initrd_high 0xffffffff
 setenv fdt_high 0xffffffff
-setenv bootargs "console=ttyS0,115200 earlycon=uart8250,mmio32,0x02600000 clk_ignore_unused"
+setenv bootargs "console=ttyS0,115200"
 bootz 0x45000000 0x49000000:<rootfs.cpio.gz_hex_size> 0x48000000
 ```

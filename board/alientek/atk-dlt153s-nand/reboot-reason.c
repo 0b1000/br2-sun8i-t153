@@ -2,8 +2,8 @@
 /*
  * Minimal reboot-reason helper for BusyBox systems.
  * Invokes LINUX_REBOOT_CMD_RESTART2 with the requested mode string
- * (e.g. "efex" or "fel") so kernel syscon-reboot-mode writes the
- * BROM FEL magic to RTC GPR[2] before watchdog reset.
+ * (e.g. "efex" or "fel") so kernel nvmem-reboot-mode writes the
+ * BROM FEL magic to RTC GP_DATA[2] before watchdog reset.
  */
 
 #include <errno.h>
