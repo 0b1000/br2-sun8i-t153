@@ -1,4 +1,4 @@
-# br2-sun8i-t153
+# br2-sun8i-t153-2025.02.20
 
 Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)** SoC and the **Alientek ATK-DLT153S-NAND** board, integrating:
 
@@ -10,16 +10,16 @@ Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)**
 
 ### 1. Fast Local Development Build (`local.mk` override)
 
-Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`kernel/linux-6.18.67` and `u-boot-mainline`), skipping upstream tarball downloads and patch application:
+Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-6.18.67` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:
 
 ```bash
-make -C buildroot-mainline \
+make -C mainline/buildroot-2025.02.20 \
   O=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/br2-sun8i-t153 \
+  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20 \
   alientek_atk_dlt153s_nand_defconfig
 
 make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_PACKAGE_OVERRIDE_FILE=/home/citrus/t153/ATK-DLT153S-SDK/br2-sun8i-t153/local.mk
+  BR2_PACKAGE_OVERRIDE_FILE=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20/local.mk
 ```
 
 ### 2. Reproducible Upstream Tarball + Patchset Build
@@ -30,9 +30,9 @@ Omit `BR2_PACKAGE_OVERRIDE_FILE`. Buildroot downloads upstream Linux `v6.18.67` 
 - `board/alientek/atk-dlt153s-nand/patches/uboot/`
 
 ```bash
-make -C buildroot-mainline \
+make -C mainline/buildroot-2025.02.20 \
   O=/home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline \
-  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/br2-sun8i-t153 \
+  BR2_EXTERNAL=/home/citrus/t153/ATK-DLT153S-SDK/mainline/br2-sun8i-t153-2025.02.20 \
   alientek_atk_dlt153s_nand_defconfig
 
 make -C /home/citrus/t153/ATK-DLT153S-SDK/out/buildroot-mainline -j$(nproc)
