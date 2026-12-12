@@ -1,0 +1,46 @@
+/dts-v1/;
+
+/ {
+	description = "Allwinner T153 (ATK-DLT153S-NAND) Mainline Linux FIT";
+	#address-cells = <1>;
+
+	images {
+		kernel-1 {
+			description = "Linux 6.18.67 zImage";
+			data = /incbin/("zImage");
+			type = "kernel";
+			arch = "arm";
+			os = "linux";
+			compression = "none";
+			load = <0x45000000>;
+			entry = <0x45000000>;
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+
+		fdt-nand {
+			description = "ATK-DLT153S-NAND Device Tree";
+			data = /incbin/("sun8i-t153-atk-dlt153s-nand.dtb");
+			type = "flat_dt";
+			arch = "arm";
+			compression = "none";
+			load = <0x48000000>;
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "conf-nand";
+		conf-nand {
+			description = "ATK-DLT153S-NAND (sun8i-t153)";
+			kernel = "kernel-1";
+			fdt = "fdt-nand";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+	};
+};
