@@ -56,7 +56,8 @@ BR2_TARGET_UBOOT_NEEDS_PYELFTOOLS=y
 BR2_TARGET_UBOOT_NEEDS_OPENSSL=y
 BR2_TARGET_UBOOT_FORMAT_BIN=y
 BR2_TARGET_UBOOT_SPL=y
-BR2_TARGET_UBOOT_SPL_NAME="u-boot-sunxi-with-spl.bin spl/sunxi-spl.bin"
+BR2_TARGET_UBOOT_SPL_NAME="u-boot-sunxi-with-spl.bin u-boot-sunxi-with-spl.fit.fit spl/sunxi-spl.bin"
+BR2_TARGET_UBOOT_CUSTOM_MAKEOPTS="TEE=/home/citrus/t153/ATK-DLT153S-SDK/device/config/chips/t153/bin/optee_sun8iw22p1.bin"
 
 # Hardware verification & bring-up packages
 BR2_PACKAGE_ALSA_UTILS=y
