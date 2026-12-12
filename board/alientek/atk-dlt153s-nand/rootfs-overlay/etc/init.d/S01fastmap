@@ -1,0 +1,11 @@
+#!/bin/sh
+case "$1" in
+    start)
+        if [ -e /dev/ubi0_1 ]; then
+            ubirmvol /dev/ubi0 -N fm_seed 2>/dev/null || true
+            sleep 1
+            ubimkvol /dev/ubi0 -N fm_tmp -s 1MiB >/dev/null 2>&1 && \
+                ubirmvol /dev/ubi0 -N fm_tmp >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
