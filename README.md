@@ -3,14 +3,14 @@
 Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)** SoC and the **Alientek ATK-DLT153S-NAND** board, integrating:
 
 - **Mainline U-Boot `v2026.10`** (open-source SPL + DDR4 + SPI-NAND + U-Boot Proper)
-- **Mainline Linux `v6.18.67`** (`sun8i-t153` SoC drivers & `sun8i-t153-atk-dlt153s-nand.dtb`)
+- **Mainline Linux `v7.3.10`** (`sun8i-t153` SoC drivers & `sun8i-t153-atk-dlt153s-nand.dtb`)
 - **SPI-NAND UBI/UBIFS** (`GD5F4GM8UEYIG`: 512 MiB, PEB 128 KiB, Page 2048B, LEB 126976B), **Initramfs** (`rootfs.cpio.gz`), and **SD Card** (`sdcard.img`) images
 
 ## Build Modes
 
 ### 1. Fast Local Development Build (`local.mk` override)
 
-Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-6.18.67` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:
+Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-7.3.10` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:
 
 ```bash
 # 在 SDK 根目录执行
@@ -25,7 +25,7 @@ make -C out/buildroot-mainline \
 
 ### 2. Reproducible Upstream Tarball + Patchset Build
 
-Omit `BR2_PACKAGE_OVERRIDE_FILE`. Buildroot downloads upstream Linux `v6.18.67` and U-Boot `v2026.10` tarballs and applies the exported `git format-patch` series in:
+Omit `BR2_PACKAGE_OVERRIDE_FILE`. Buildroot downloads upstream Linux `v7.3.10` and U-Boot `v2026.10` tarballs and applies the exported `git format-patch` series in:
 
 - `board/alientek/atk-dlt153s-nand/patches/linux/`
 - `board/alientek/atk-dlt153s-nand/patches/uboot/`
@@ -49,7 +49,7 @@ make -C out/buildroot-mainline -j$(nproc)
 | `u-boot-sunxi-with-spl.bin` | Combined SPL + U-Boot FIT image |
 | `u-boot-sunxi-with-spl.fit.fit` | U-Boot Proper FIT image (`mtd1` @ `0x40000`) |
 | `kernel.itb` | SHA256-verified FIT image containing `zImage` + DTB (`mtd3`) |
-| `zImage` | Mainline Linux `v6.18.67` compressed ARM kernel |
+| `zImage` | Mainline Linux `v7.3.10` compressed ARM kernel |
 | `sun8i-t153-atk-dlt153s-nand.dtb` | Device Tree with 5 SPI-NAND `fixed-partitions` (`spl`, `uboot`, `env`, `kernel`, `ubi`) |
 | `rootfs.cpio.gz` | Gzipped initramfs for zero-flash `xfel` RAM boot |
 | `rootfs.ubifs` / `rootfs.ubi` | SPI-NAND UBIFS/UBI image (`PEB=128KiB`, `Page=2048B`, `LEB=126976B`) |
