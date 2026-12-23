@@ -6,7 +6,7 @@
 
 	images {
 		kernel-1 {
-			description = "Linux 6.18.67 zImage";
+			description = "Linux 7.3 zImage";
 			data = /incbin/("zImage");
 			type = "kernel";
 			arch = "arm";
