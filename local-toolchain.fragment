@@ -1,0 +1,17 @@
+# Optional local override for reusing a preinstalled Linaro GCC 11.3.1 toolchain
+# at ../../out/toolchain/gcc-linaro-11.3.1-2022.06-x86_64_arm-linux-gnueabihf.
+# Merge onto .config after loading alientek_atk_dlt153s_nand_defconfig, and keep
+# separate O= build directories when switching between GCC 11.3.1 and Arm 14.2.
+BR2_TOOLCHAIN_EXTERNAL=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
+# BR2_TOOLCHAIN_EXTERNAL_ARM_ARM is not set
+BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
+BR2_TOOLCHAIN_EXTERNAL_PATH="$(BR2_EXTERNAL_SUN8I_T153_PATH)/../../out/toolchain/gcc-linaro-11.3.1-2022.06-x86_64_arm-linux-gnueabihf"
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="arm-linux-gnueabihf"
+BR2_TOOLCHAIN_EXTERNAL_GCC_11=y
+BR2_TOOLCHAIN_EXTERNAL_HEADERS_5_15=y
+BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC=y
+# BR2_TOOLCHAIN_EXTERNAL_INET_RPC is not set
+BR2_TOOLCHAIN_EXTERNAL_CXX=y
+BR2_TOOLCHAIN_EXTERNAL_FORTRAN=y
+BR2_TOOLCHAIN_EXTERNAL_OPENMP=y

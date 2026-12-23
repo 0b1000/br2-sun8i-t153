@@ -8,6 +8,16 @@ Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)**
 
 ## Build Modes
 
+By default, `alientek_atk_dlt153s_nand_defconfig` uses Buildroot's built-in **Arm ARM 14.2.rel1** prebuilt toolchain (`BR2_TOOLCHAIN_EXTERNAL_ARM_ARM=y`), which downloads automatically from `developer.arm.com`.
+
+To reuse a preinstalled local Linaro GCC 11.3.1 toolchain under `out/toolchain/`, merge `local-toolchain.fragment` after loading the defconfig (use a separate `O=` directory when switching between GCC 11.3.1 and Arm 14.2):
+
+```bash
+mainline/buildroot-2025.02.20/support/kconfig/merge_config.sh -m -O out/buildroot-mainline \
+  out/buildroot-mainline/.config mainline/br2-sun8i-t153-2025.02.20/local-toolchain.fragment
+make -C out/buildroot-mainline olddefconfig
+```
+
 ### 1. Fast Local Development Build (`local.mk` override)
 
 Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-7.3.10` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:

@@ -7,19 +7,10 @@ BR2_ARM_FPU_NEON_VFPV4=y
 # Global patches (used when building from upstream tarballs without local.mk)
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_SUN8I_T153_PATH)/board/alientek/atk-dlt153s-nand/patches"
 
-# External pre-installed Linaro GCC 11.3.1 toolchain (glibc, kernel headers 5.15)
+# External Arm prebuilt toolchain (GCC 14.2, glibc 2.40, auto-downloaded)
+# For local preinstalled Linaro GCC 11.3.1, merge local-toolchain.fragment.
 BR2_TOOLCHAIN_EXTERNAL=y
-BR2_TOOLCHAIN_EXTERNAL_CUSTOM=y
-BR2_TOOLCHAIN_EXTERNAL_PREINSTALLED=y
-BR2_TOOLCHAIN_EXTERNAL_PATH="$(BR2_EXTERNAL_SUN8I_T153_PATH)/../../out/toolchain/gcc-linaro-11.3.1-2022.06-x86_64_arm-linux-gnueabihf"
-BR2_TOOLCHAIN_EXTERNAL_CUSTOM_PREFIX="arm-linux-gnueabihf"
-BR2_TOOLCHAIN_EXTERNAL_GCC_11=y
-BR2_TOOLCHAIN_EXTERNAL_HEADERS_5_15=y
-BR2_TOOLCHAIN_EXTERNAL_CUSTOM_GLIBC=y
-# BR2_TOOLCHAIN_EXTERNAL_INET_RPC is not set
-BR2_TOOLCHAIN_EXTERNAL_CXX=y
-BR2_TOOLCHAIN_EXTERNAL_FORTRAN=y
-BR2_TOOLCHAIN_EXTERNAL_OPENMP=y
+BR2_TOOLCHAIN_EXTERNAL_ARM_ARM=y
 
 # System configuration
 BR2_TARGET_GENERIC_HOSTNAME="atk-dlt153s-nand"
