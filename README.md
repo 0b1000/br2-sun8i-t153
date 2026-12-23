@@ -45,7 +45,7 @@ make -C out/buildroot-mainline -j$(nproc)
 ## Generated Images (`out/buildroot-mainline/images/`)
 
 | File | Description |
-| --- | --- |
+| :--- | :--- |
 | `sunxi-spl.bin` | Open-source U-Boot SPL (SRAM `0x40000`, initializes DDR4 512 MiB) |
 | `u-boot.bin` | Mainline U-Boot Proper (`0x43500000`) |
 | `u-boot-sunxi-with-spl.bin` | Combined SPL + U-Boot FIT image |
@@ -59,7 +59,7 @@ make -C out/buildroot-mainline -j$(nproc)
 
 ## Safe RAM-Only Boot via `xfel`
 
-With the board in FEL mode (zero flash modification):
+With the board in FEL mode (zero flash modification; never write SPL to `0x40000` in FEL mode):
 
 ```bash
 IMG=out/buildroot-mainline/images
@@ -82,4 +82,18 @@ setenv initrd_high 0xffffffff
 setenv fdt_high 0xffffffff
 setenv bootargs "console=ttyS0,115200"
 bootz 0x45000000 0x49000000:<rootfs.cpio.gz_hex_size> 0x48000000
+```
+
+## Flash SPI-NAND via `xfel`
+
+Enter FEL mode first (e.g., run `reboot efex` on the board), then flash the 5 MTD partitions (`spl`, `uboot`, `env`, `kernel`, `ubi`):
+
+```bash
+IMG=out/buildroot-mainline/images
+xfel spinand erase 0x0 0x40000 && xfel spinand write 0x0 "$IMG/sunxi-spl.bin" && xfel spinand write 0x20000 "$IMG/sunxi-spl.bin"
+xfel spinand erase 0x40000 0x180000 && xfel spinand write 0x40000 "$IMG/u-boot-sunxi-with-spl.fit.fit"
+xfel spinand erase 0x1c0000 0x40000
+xfel spinand erase 0x200000 0xa00000 && xfel spinand write 0x200000 "$IMG/kernel.itb"
+xfel spinand erase 0xc00000 0x1f400000 && xfel spinand write 0xc00000 "$IMG/rootfs.ubi"
+xfel reset
 ```
