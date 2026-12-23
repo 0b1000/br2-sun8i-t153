@@ -8,29 +8,21 @@ Upstream Buildroot `br2-external` tree for the **Allwinner T153 (`sun8i-t153`)**
 
 ## Build Modes
 
-By default, `alientek_atk_dlt153s_nand_defconfig` uses Buildroot's built-in **Arm ARM 14.2.rel1** prebuilt toolchain (`BR2_TOOLCHAIN_EXTERNAL_ARM_ARM=y`), which downloads automatically from `developer.arm.com`.
-
-To reuse a preinstalled local Linaro GCC 11.3.1 toolchain under `out/toolchain/`, merge `local-toolchain.fragment` after loading the defconfig (use a separate `O=` directory when switching between GCC 11.3.1 and Arm 14.2):
-
-```bash
-mainline/buildroot-2025.02.20/support/kconfig/merge_config.sh -m -O out/buildroot-mainline \
-  out/buildroot-mainline/.config mainline/br2-sun8i-t153-2025.02.20/local-toolchain.fragment
-make -C out/buildroot-mainline olddefconfig
-```
+`alientek_atk_dlt153s_nand_defconfig` uses Buildroot's built-in **Arm ARM 14.2.rel1** prebuilt toolchain (`BR2_TOOLCHAIN_EXTERNAL_ARM_ARM=y`), which downloads automatically from `developer.arm.com`.
 
 ### 1. Fast Local Development Build (`local.mk` override)
 
-Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`mainline/linux-7.3.10` and `mainline/u-boot-2026.10`), skipping upstream tarball downloads and patch application:
+Uses `LINUX_OVERRIDE_SRCDIR` and `UBOOT_OVERRIDE_SRCDIR` in `local.mk` to build directly from the local verified git repositories (`linux-7.3.10` and `u-boot-2026.10`), skipping upstream tarball downloads and patch application:
 
 ```bash
-# 在 SDK 根目录执行
-make -C mainline/buildroot-2025.02.20 \
+# Run from the project root
+make -C buildroot-2025.02.20 \
   O="$(pwd)/out/buildroot-mainline" \
-  BR2_EXTERNAL="$(pwd)/mainline/br2-sun8i-t153-2025.02.20" \
+  BR2_EXTERNAL="$(pwd)/br2-sun8i-t153-2025.02.20" \
   alientek_atk_dlt153s_nand_defconfig
 
 make -C out/buildroot-mainline \
-  BR2_PACKAGE_OVERRIDE_FILE="$(pwd)/mainline/br2-sun8i-t153-2025.02.20/local.mk" -j$(nproc)
+  BR2_PACKAGE_OVERRIDE_FILE="$(pwd)/br2-sun8i-t153-2025.02.20/local.mk" -j$(nproc)
 ```
 
 ### 2. Reproducible Upstream Tarball + Patchset Build
@@ -41,10 +33,10 @@ Omit `BR2_PACKAGE_OVERRIDE_FILE`. Buildroot downloads upstream Linux `v7.3.10` a
 - `board/alientek/atk-dlt153s-nand/patches/uboot/`
 
 ```bash
-# 在 SDK 根目录执行
-make -C mainline/buildroot-2025.02.20 \
+# Run from the project root
+make -C buildroot-2025.02.20 \
   O="$(pwd)/out/buildroot-mainline" \
-  BR2_EXTERNAL="$(pwd)/mainline/br2-sun8i-t153-2025.02.20" \
+  BR2_EXTERNAL="$(pwd)/br2-sun8i-t153-2025.02.20" \
   alientek_atk_dlt153s_nand_defconfig
 
 make -C out/buildroot-mainline -j$(nproc)

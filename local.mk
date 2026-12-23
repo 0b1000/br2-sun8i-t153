@@ -1,5 +1,5 @@
 # Local development overrides pointing directly to verified local git trees.
-# Pass via BR2_PACKAGE_OVERRIDE_FILE=$(pwd)/mainline/br2-sun8i-t153-2025.02.20/local.mk.
+# Pass via BR2_PACKAGE_OVERRIDE_FILE=$(pwd)/br2-sun8i-t153-2025.02.20/local.mk.
 # Omit BR2_PACKAGE_OVERRIDE_FILE to build reproducibly from upstream tarballs
 # plus board/alientek/atk-dlt153s-nand/patches/{linux,uboot}/.
 
