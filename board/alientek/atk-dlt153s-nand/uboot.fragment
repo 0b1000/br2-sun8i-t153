@@ -1,2 +1,5 @@
 # Disable mkeficapsule host tool (not needed on T153; avoids host-gnutls pkcs11 link issue)
 # CONFIG_TOOLS_MKEFICAPSULE is not set
+
+# Disable unused UEFI loader (silences "Cannot persist EFI variables without system partition")
+# CONFIG_EFI_LOADER is not set
