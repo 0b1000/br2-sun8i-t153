@@ -9,12 +9,29 @@ install -m 0644 "${BOARD_DIR}/extlinux.conf" "${TARGET_DIR}/boot/extlinux/extlin
 # Install reboot-reason helper and /sbin/reboot wrapper for "reboot efex" / "reboot fel"
 TARGET_CROSS="${TARGET_CROSS:-${2:-}}"
 if [ -z "${TARGET_CROSS}" ]; then
-	TARGET_CROSS="$(echo "${HOST_DIR}"/bin/*-linux-*-gcc)"
-	TARGET_CROSS="${TARGET_CROSS%gcc}"
+	gcc_match=""
+	gcc_count=0
+	for f in "${HOST_DIR}"/bin/*-linux-*-gcc; do
+		if [ -x "$f" ]; then
+			gcc_match="$f"
+			gcc_count=$((gcc_count + 1))
+		fi
+	done
+	if [ "${gcc_count}" -ne 1 ]; then
+		echo "ERROR: expected exactly 1 target gcc matching ${HOST_DIR}/bin/*-linux-*-gcc, found ${gcc_count}" >&2
+		exit 1
+	fi
+	TARGET_CROSS="${gcc_match%gcc}"
 fi
 TARGET_GCC="${TARGET_CROSS}gcc"
+if [ ! -x "${TARGET_GCC}" ]; then
+	echo "ERROR: target compiler not executable: ${TARGET_GCC}" >&2
+	exit 1
+fi
+TARGET_STRIP="${TARGET_CROSS}strip"
 install -d -m 0755 "${TARGET_DIR}/usr/sbin" "${TARGET_DIR}/sbin"
 "${TARGET_GCC}" -O2 -Wall -Wextra -o "${TARGET_DIR}/usr/sbin/reboot-reason" "${BOARD_DIR}/reboot-reason.c"
+"${TARGET_STRIP}" "${TARGET_DIR}/usr/sbin/reboot-reason"
 rm -f "${TARGET_DIR}/sbin/reboot"
 install -m 0755 "${BOARD_DIR}/reboot-wrapper.sh" "${TARGET_DIR}/sbin/reboot"
 

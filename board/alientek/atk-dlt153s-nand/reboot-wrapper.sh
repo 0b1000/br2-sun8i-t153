@@ -6,7 +6,6 @@ if [ "$#" -ge 1 ]; then
 	-*)
 		;;
 	*)
-		sync
 		exec /usr/sbin/reboot-reason "$1"
 		;;
 	esac

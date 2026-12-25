@@ -7,6 +7,8 @@
 # - This fragment holds Buildroot-specific built-in (=y) policy and rootfs
 #   dependencies; Armbian keeps its own =m policy in
 #   armbian-build-26.5/config/sources/families/sun8i-t153.conf.
+# - Entries that currently overlap sunxi_defconfig are kept intentionally as
+#   a policy lock so upstream sunxi_defconfig changes cannot turn them into =m.
 
 # Boot & rootfs (built-in for initramfs/busybox without udev)
 CONFIG_BLK_DEV_INITRD=y
