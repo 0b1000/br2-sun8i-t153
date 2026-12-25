@@ -1,1 +1,2 @@
 # External menu for Allwinner T153 (sun8i-t153)
+source "$BR2_EXTERNAL_SUN8I_T153_PATH/package/esp-hosted-linux/Config.in"
