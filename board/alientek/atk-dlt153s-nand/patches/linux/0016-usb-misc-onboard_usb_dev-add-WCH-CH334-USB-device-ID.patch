@@ -1,0 +1,38 @@
+From 2dbfaafc81292d746a444826f9524e9709a4df8d Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:25 +0800
+Subject: [PATCH 16/35] usb: misc: onboard_usb_dev: add WCH CH334 USB device ID
+
+Upstream already provides wch,ch334.yaml and wch_ch334_data OF matching
+for usb1a86,8091, but onboard_dev_id_table omits the USB device ID entry.
+Add VENDOR_ID_WCH and USB_DEVICE(VENDOR_ID_WCH, 0x8091) so the USB
+device driver binds to CH334 hubs.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ drivers/usb/misc/onboard_usb_dev.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/usb/misc/onboard_usb_dev.c b/drivers/usb/misc/onboard_usb_dev.c
+index e226e6314..857d9fbe8 100644
+--- a/drivers/usb/misc/onboard_usb_dev.c
++++ b/drivers/usb/misc/onboard_usb_dev.c
+@@ -574,6 +574,7 @@ static struct platform_driver onboard_dev_driver = {
+ #define VENDOR_ID_TERMINUS	0x1a40
+ #define VENDOR_ID_TI		0x0451
+ #define VENDOR_ID_VIA		0x2109
++#define VENDOR_ID_WCH		0x1a86
+ #define VENDOR_ID_XMOS		0x20B1
+ 
+ /*
+@@ -688,6 +689,7 @@ static const struct usb_device_id onboard_dev_id_table[] = {
+ 	{ USB_DEVICE(VENDOR_ID_TI, 0x8442) }, /* TI USB8044 2.0 HUB */
+ 	{ USB_DEVICE(VENDOR_ID_VIA, 0x0817) }, /* VIA VL817 3.1 HUB */
+ 	{ USB_DEVICE(VENDOR_ID_VIA, 0x2817) }, /* VIA VL817 2.0 HUB */
++	{ USB_DEVICE(VENDOR_ID_WCH, 0x8091) }, /* WCH CH334 USB 2.0 HUB */
+ 	{ USB_DEVICE(VENDOR_ID_XMOS, 0x0013) }, /* XMOS XVF3500 Voice Processor */
+ 	{}
+ };
+-- 
+2.34.1
+

@@ -1,0 +1,58 @@
+From e7ef5bd22c29a87240098544f33cd4a288f8ceec Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:27 +0800
+Subject: [PATCH 25/35] dt-bindings: mailbox: sun6i-a31-msgbox: add Allwinner
+ T153 (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-msgbox compatible string and
+multiple-clock support in allwinner,sun6i-a31-msgbox.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../mailbox/allwinner,sun6i-a31-msgbox.yaml   | 21 ++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/mailbox/allwinner,sun6i-a31-msgbox.yaml b/Documentation/devicetree/bindings/mailbox/allwinner,sun6i-a31-msgbox.yaml
+index 87d31963c..27977ed1b 100644
+--- a/Documentation/devicetree/bindings/mailbox/allwinner,sun6i-a31-msgbox.yaml
++++ b/Documentation/devicetree/bindings/mailbox/allwinner,sun6i-a31-msgbox.yaml
+@@ -32,9 +32,11 @@ properties:
+               - allwinner,sun50i-h6-msgbox
+           - const: allwinner,sun6i-a31-msgbox
+       - const: allwinner,sun6i-a31-msgbox
++      - const: allwinner,sun8i-t153-msgbox
+ 
+   reg:
+-    maxItems: 1
++    minItems: 1
++    maxItems: 2
+ 
+   clocks:
+     maxItems: 1
+@@ -61,6 +63,23 @@ required:
+ 
+ additionalProperties: false
+ 
++allOf:
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: allwinner,sun8i-t153-msgbox
++    then:
++      properties:
++        reg:
++          items:
++            - description: Local processor message box registers
++            - description: Remote processor message box registers
++    else:
++      properties:
++        reg:
++          maxItems: 1
++
+ examples:
+   - |
+     #include <dt-bindings/clock/sun8i-h3-ccu.h>
+-- 
+2.34.1
+

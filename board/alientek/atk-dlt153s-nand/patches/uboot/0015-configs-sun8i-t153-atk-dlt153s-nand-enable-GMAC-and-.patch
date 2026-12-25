@@ -1,0 +1,34 @@
+From 435bcbce99c6ae4a2ee3459d306639e58f9a89a5 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 03:10:15 +0800
+Subject: [PATCH 15/18] configs: sun8i-t153-atk-dlt153s-nand: enable GMAC and
+ Motorcomm PHY support
+
+Enable DWC_ETH_QOS, DWC_ETH_QOS_SUNXI, DM_ETH_PHY, PHY_MOTORCOMM,
+PHY_GIGE, and NET_RANDOM_ETHADDR for the Alientek ATK-DLT153S-NAND
+board.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ configs/sun8i-t153-atk-dlt153s-nand_defconfig | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/configs/sun8i-t153-atk-dlt153s-nand_defconfig b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+index 70dcfd69..86545821 100644
+--- a/configs/sun8i-t153-atk-dlt153s-nand_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+@@ -43,4 +43,11 @@ CONFIG_MTD=y
+ CONFIG_DM_MTD=y
+ CONFIG_MTD_SPI_NAND=y
+ CONFIG_MTD_UBI_FASTMAP=y
++# CONFIG_BOOTDEV_ETH is not set
++CONFIG_NET_RANDOM_ETHADDR=y
++CONFIG_DM_ETH_PHY=y
++CONFIG_PHY_MOTORCOMM=y
++CONFIG_PHY_GIGE=y
++CONFIG_DWC_ETH_QOS=y
++CONFIG_DWC_ETH_QOS_SUNXI=y
+ CONFIG_SPI=y
+-- 
+2.34.1
+

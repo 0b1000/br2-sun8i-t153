@@ -1,0 +1,240 @@
+From 4f386c7b82d78e2bc1b071c4bbf41ebbf4956694 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:29:14 +0800
+Subject: [PATCH 06/18] sunxi: t153: add SPL SRAM, early clock and UART0
+ support
+
+Add early SPL clock initialization (PLL_CPU, PLL_PERI0, AHB/APB, and
+MBUS clocks) in clock_sun8i_t153.c, configure SPL text/stack bases, and
+mux UART0 on PB9/PB10 for early serial console output.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/mach-sunxi/Makefile           |   4 +
+ arch/arm/mach-sunxi/board.c            |   8 +-
+ arch/arm/mach-sunxi/clock_sun8i_t153.c | 134 +++++++++++++++++++++++++
+ common/spl/Kconfig                     |   2 +
+ include/configs/sunxi-common.h         |   4 +
+ 5 files changed, 149 insertions(+), 3 deletions(-)
+ create mode 100644 arch/arm/mach-sunxi/clock_sun8i_t153.c
+
+diff --git a/arch/arm/mach-sunxi/Makefile b/arch/arm/mach-sunxi/Makefile
+index 7230949b..6b4bd4be 100644
+--- a/arch/arm/mach-sunxi/Makefile
++++ b/arch/arm/mach-sunxi/Makefile
+@@ -25,7 +25,11 @@ obj-$(CONFIG_MACH_SUN8I)	+= clock_sun6i.o
+ endif
+ obj-$(CONFIG_MACH_SUN9I)	+= clock_sun9i.o gtbus_sun9i.o
+ obj-$(CONFIG_SUN50I_GEN_H6)	+= clock_sun50i_h6.o
++ifdef CONFIG_MACH_SUN8I_T153
++obj-y				+= clock_sun8i_t153.o
++else
+ obj-$(CONFIG_SUNXI_GEN_NCAT2)	+= clock_sun50i_h6.o
++endif
+ ifndef CONFIG_ARM64
+ ifndef CONFIG_SYS_ARCH_TIMER
+ obj-y	+= timer.o
+diff --git a/arch/arm/mach-sunxi/board.c b/arch/arm/mach-sunxi/board.c
+index 27d86631..84ed65f0 100644
+--- a/arch/arm/mach-sunxi/board.c
++++ b/arch/arm/mach-sunxi/board.c
+@@ -141,7 +141,8 @@ static int gpio_init(void)
+ 	sunxi_gpio_set_cfgpin(SUNXI_GPB(9), SUN50I_H616_GPH_UART0);
+ 	sunxi_gpio_set_cfgpin(SUNXI_GPB(10), SUN50I_H616_GPH_UART0);
+ 	sunxi_gpio_set_pull(SUNXI_GPB(10), SUNXI_GPIO_PULL_UP);
+-#elif CONFIG_CONS_INDEX == 1 && defined(CONFIG_MACH_SUN55I_A523)
++#elif CONFIG_CONS_INDEX == 1 && (defined(CONFIG_MACH_SUN55I_A523) || \
++				 defined(CONFIG_MACH_SUN8I_T153))
+ 	sunxi_gpio_set_cfgpin(SUNXI_GPB(9), 2);
+ 	sunxi_gpio_set_cfgpin(SUNXI_GPB(10), 2);
+ 	sunxi_gpio_set_pull(SUNXI_GPB(10), SUNXI_GPIO_PULL_UP);
+@@ -198,8 +199,9 @@ static int gpio_init(void)
+ 	 * Update PIO power bias configuration by copying the hardware
+ 	 * detected value.
+ 	 */
+-	if (IS_ENABLED(CONFIG_SUN50I_GEN_H6) ||
+-	    IS_ENABLED(CONFIG_SUN50I_GEN_NCAT2)) {
++	if ((IS_ENABLED(CONFIG_SUN50I_GEN_H6) ||
++	     IS_ENABLED(CONFIG_SUN50I_GEN_NCAT2)) &&
++	    !IS_ENABLED(CONFIG_SUNXI_V3_PINCTRL)) {
+ 		val = readl(SUNXI_PIO_BASE + SUN50I_H6_GPIO_POW_MOD_VAL);
+ 		/* TODO: A523: keep only the lower two bits? */
+ 		writel(val, SUNXI_PIO_BASE + SUN50I_H6_GPIO_POW_MOD_SEL);
+diff --git a/arch/arm/mach-sunxi/clock_sun8i_t153.c b/arch/arm/mach-sunxi/clock_sun8i_t153.c
+new file mode 100644
+index 00000000..595fb5ff
+--- /dev/null
++++ b/arch/arm/mach-sunxi/clock_sun8i_t153.c
+@@ -0,0 +1,134 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Allwinner T153 (sun8i-t153) early SPL clock initialization
++ *
++ * Copyright (C) 2026 Allwinner T153 Mainline Contributors
++ */
++
++#include <asm/io.h>
++#include <asm/arch/cpu.h>
++#include <asm/arch/clock.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++
++#define T153_CPUX_CFG_BASE		0x08140000
++#define CCU_T153_CPU_CLK_REG		0x0018
++#define CCU_T153_CPU_CLK_DIV_REG	0x0020
++#define CCU_T153_PLL_PERI0_REG		0x00a0
++#define CCU_T153_PLL_CPU_REG		0x0340
++#define CCU_T153_AHB_CFG		0x0500
++#define CCU_T153_APB0_CFG		0x0510
++#define CCU_T153_APB1_CFG		0x0518
++#define CCU_T153_APB_UART_CFG		0x0538
++#define CCU_T153_UART0_BGR		0x0e00
++#define CCU_T153_TWI0_BGR		0x0e80
++
++#define T153_CPU_CLK_SRC_MASK		GENMASK(26, 24)
++#define T153_CPU_CLK_SRC_OSC24M		(0 << 24)
++#define T153_CPU_CLK_SRC_PLL_CPU	(3 << 24)
++
++/* PLL_PERI0: 24MHz * 100 = 2400MHz, 2x=/2 (1200MHz), 800M=/3, 480M=/5 */
++#define T153_PLL_PERI0_DEFAULT		0xe8216310
++/* AHB = PLL_PERI0_600M / 3 = 200MHz */
++#define T153_AHB_DEFAULT		0x03000002
++/* APB0/APB1 = PLL_PERI0_600M / 6 = 100MHz */
++#define T153_APB_DEFAULT		0x03000005
++
++#ifdef CONFIG_XPL_BUILD
++void clock_set_pll1(unsigned int clk)
++{
++	void *const ccm = (void *)SUNXI_CCM_BASE;
++	void *const cpux = (void *)T153_CPUX_CFG_BASE;
++	u32 val, n;
++
++	/* Do not support clocks < 480MHz without post-divider */
++	if (clk < 480000000)
++		clk = 480000000;
++
++	n = clk / 24000000;
++
++	/* Switch CPU clock source to 24MHz OSC while changing PLL_CPU */
++	clrsetbits_le32(cpux + CCU_T153_CPU_CLK_REG,
++			T153_CPU_CLK_SRC_MASK, T153_CPU_CLK_SRC_OSC24M);
++	udelay(20);
++
++	val = readl(ccm + CCU_T153_PLL_CPU_REG);
++	val &= ~(CCM_PLL_LOCK_EN | CCM_PLL_OUT_EN | GENMASK(15, 8));
++	val |= (n << 8) | CCM_PLL_CTRL_EN | CCM_PLL_LDO_EN;
++	writel(val, ccm + CCU_T153_PLL_CPU_REG);
++	udelay(10);
++
++	val |= CCM_PLL_LOCK_EN;
++	writel(val, ccm + CCU_T153_PLL_CPU_REG);
++
++	while (!(readl(ccm + CCU_T153_PLL_CPU_REG) & CCM_PLL_LOCK))
++		;
++	udelay(20);
++
++	setbits_le32(ccm + CCU_T153_PLL_CPU_REG, CCM_PLL_OUT_EN);
++
++	/* Set AXI div=/2 before switching CPU clock source to PLL_CPU */
++	clrsetbits_le32(cpux + CCU_T153_CPU_CLK_DIV_REG, 0x30003, 0x1);
++	udelay(10);
++
++	clrsetbits_le32(cpux + CCU_T153_CPU_CLK_REG,
++			T153_CPU_CLK_SRC_MASK, T153_CPU_CLK_SRC_PLL_CPU);
++	udelay(10);
++}
++
++void clock_init_safe(void)
++{
++	void *const ccm = (void *)SUNXI_CCM_BASE;
++
++	clock_set_pll1(600000000);
++
++	/* Configure PLL_PERI0 to 2400MHz (600MHz / 800MHz / 480MHz outputs) */
++	writel(T153_PLL_PERI0_DEFAULT & ~CCM_PLL_LOCK_EN,
++	       ccm + CCU_T153_PLL_PERI0_REG);
++	udelay(10);
++	writel(T153_PLL_PERI0_DEFAULT, ccm + CCU_T153_PLL_PERI0_REG);
++	while (!(readl(ccm + CCU_T153_PLL_PERI0_REG) & CCM_PLL_LOCK))
++		;
++	udelay(20);
++
++	writel(T153_AHB_DEFAULT, ccm + CCU_T153_AHB_CFG);
++	writel(T153_APB_DEFAULT, ccm + CCU_T153_APB0_CFG);
++	writel(T153_APB_DEFAULT, ccm + CCU_T153_APB1_CFG);
++}
++
++void clock_init_uart(void)
++{
++	void *const ccm = (void *)SUNXI_CCM_BASE;
++	u32 reg = CCU_T153_UART0_BGR + (CONFIG_CONS_INDEX - 1) * 4;
++
++	/* Route APB_UART from 24MHz OSC24M (/1) to match CFG_SYS_NS16550_CLK */
++	writel(0, ccm + CCU_T153_APB_UART_CFG);
++
++	/* Open bus clock gate and deassert reset for console UART */
++	setbits_le32(ccm + reg, BIT(GATE_SHIFT) | BIT(RESET_SHIFT));
++}
++
++int clock_twi_onoff(int port, int state)
++{
++	void *const ccm = (void *)SUNXI_CCM_BASE;
++	u32 reg = CCU_T153_TWI0_BGR + port * 4;
++
++	if (state)
++		setbits_le32(ccm + reg, BIT(GATE_SHIFT) | BIT(RESET_SHIFT));
++	else
++		clrbits_le32(ccm + reg, BIT(GATE_SHIFT) | BIT(RESET_SHIFT));
++
++	return 0;
++}
++#endif /* CONFIG_XPL_BUILD */
++
++/* PLL_PERI0 600MHz clock, used by the MMC driver */
++unsigned int clock_get_pll6(void)
++{
++	void *const ccm = (void *)SUNXI_CCM_BASE;
++	u32 rval = readl(ccm + CCU_T153_PLL_PERI0_REG);
++	int n = ((rval >> 8) & 0xff) + 1;
++	int div1 = ((rval >> 16) & 0x7) + 1;
++
++	return 24000000U * n / 2 / div1;
++}
+diff --git a/common/spl/Kconfig b/common/spl/Kconfig
+index 0618f42c..6d740faa 100644
+--- a/common/spl/Kconfig
++++ b/common/spl/Kconfig
+@@ -271,6 +271,7 @@ config SPL_TEXT_BASE
+ 	default 0x40301350 if OMAP54XX
+ 	default 0x10060 if MACH_SUN50I || MACH_SUN50I_H5 || MACH_SUN9I
+ 	default 0x44060 if MACH_SUN55I_A523
++	default 0x40060 if MACH_SUN8I_T153
+ 	default 0x20060 if SUN50I_GEN_H6 || SUNXI_GEN_NCAT2
+ 	default 0x00060 if ARCH_SUNXI
+ 	default 0xfffc0000 if ARCH_ZYNQMP
+@@ -426,6 +427,7 @@ config SPL_STACK
+ 	default 0x52a00 if MACH_SUN50I_H616
+ 	default 0x40000 if MACH_SUN8I_R528 || MACH_SUN50I_A133
+ 	default 0x44000 if MACH_SUN55I_A523
++	default 0x60000 if MACH_SUN8I_T153
+ 	default 0x54000 if MACH_SUN50I || MACH_SUN50I_H5
+ 	default 0x18000 if MACH_SUN9I
+ 	default 0x8000 if ARCH_SUNXI
+diff --git a/include/configs/sunxi-common.h b/include/configs/sunxi-common.h
+index 49d5617f..68148244 100644
+--- a/include/configs/sunxi-common.h
++++ b/include/configs/sunxi-common.h
+@@ -23,6 +23,10 @@
+ #else
+ #define CFG_SYS_NS16550_CLK		24000000
+ #endif
++
++#ifdef CONFIG_MACH_SUN8I_T153
++#define CFG_SYS_HZ_CLOCK		24000000
++#endif
+ #if !CONFIG_IS_ENABLED(DM_SERIAL)
+ #include <asm/arch/serial.h>
+ # define CFG_SYS_NS16550_COM1		SUNXI_UART0_BASE
+-- 
+2.34.1
+

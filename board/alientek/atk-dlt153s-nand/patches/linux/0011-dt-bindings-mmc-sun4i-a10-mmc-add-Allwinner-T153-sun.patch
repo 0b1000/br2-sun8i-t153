@@ -1,0 +1,37 @@
+From bbc6463a8c3d414d70105cc86e8168afd27a700b Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:24 +0800
+Subject: [PATCH 11/35] dt-bindings: mmc: sun4i-a10-mmc: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-mmc and allwinner,sun8i-t153-emmc
+compatible strings in allwinner,sun4i-a10-mmc.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../devicetree/bindings/mmc/allwinner,sun4i-a10-mmc.yaml        | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/mmc/allwinner,sun4i-a10-mmc.yaml b/Documentation/devicetree/bindings/mmc/allwinner,sun4i-a10-mmc.yaml
+index 9e9610bb1..2de16363f 100644
+--- a/Documentation/devicetree/bindings/mmc/allwinner,sun4i-a10-mmc.yaml
++++ b/Documentation/devicetree/bindings/mmc/allwinner,sun4i-a10-mmc.yaml
+@@ -48,6 +48,7 @@ properties:
+           - const: allwinner,sun50i-a64-mmc
+       - items:
+           - enum:
++              - allwinner,sun8i-t153-emmc
+               - allwinner,sun20i-d1-emmc
+               - allwinner,sun50i-h616-emmc
+               - allwinner,sun55i-a523-emmc
+@@ -57,6 +58,7 @@ properties:
+           - const: allwinner,sun50i-a100-mmc
+       - items:
+           - enum:
++              - allwinner,sun8i-t153-mmc
+               - allwinner,sun55i-a523-mmc
+               - allwinner,sun60i-a733-mmc
+           - const: allwinner,sun20i-d1-mmc
+-- 
+2.34.1
+

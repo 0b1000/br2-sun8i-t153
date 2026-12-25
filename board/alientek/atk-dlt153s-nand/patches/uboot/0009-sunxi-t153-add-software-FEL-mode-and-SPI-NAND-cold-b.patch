@@ -1,0 +1,147 @@
+From 54f2d6b35e2dde36be10e49ac8677232d23849a6 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:29:31 +0800
+Subject: [PATCH 09/18] sunxi: t153: add software FEL mode and SPI-NAND cold
+ boot
+
+Support SRAM_A1 cold-boot entry at 0x40000, RTC FEL magic detection in
+board_init_f() returning to BROM FEL entry 0x20, and the U-Boot efex/fel
+reboot commands.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/dts/sunxi-u-boot.dtsi                |  2 +-
+ .../include/asm/arch-sunxi/cpu_sunxi_ncat2.h  |  4 ++++
+ arch/arm/include/asm/arch-sunxi/sys_proto.h   |  1 +
+ arch/arm/mach-sunxi/Kconfig                   |  2 +-
+ arch/arm/mach-sunxi/board.c                   | 13 +++++++++++
+ board/sunxi/board.c                           | 23 +++++++++++++++++++
+ 6 files changed, 43 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm/dts/sunxi-u-boot.dtsi b/arch/arm/dts/sunxi-u-boot.dtsi
+index e3b68981..42b8bea3 100644
+--- a/arch/arm/dts/sunxi-u-boot.dtsi
++++ b/arch/arm/dts/sunxi-u-boot.dtsi
+@@ -115,7 +115,7 @@
+ #endif
+ #if CONFIG_SUNXI_SCP_BASE
+ 					loadables = "scp", "uboot";
+-#else
++#elif CONFIG_SUNXI_BL31_BASE
+ 					loadables = "uboot";
+ #endif
+ 					fdt = "fdt-SEQ";
+diff --git a/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h b/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
+index 44cd8e61..601552bf 100644
+--- a/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
++++ b/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
+@@ -53,6 +53,10 @@
+ #endif
+ #define SUNXI_R_TWI_BASE		0x07081400
+ #define SUNXI_RTC_BASE			0x07090000
++#ifdef CONFIG_MACH_SUN8I_T153
++#define SUNXI_RTC_FEL_REG		(SUNXI_RTC_BASE + 0x108)
++#define SUNXI_RTC_FEL_MAGIC		0x5aa5a55a
++#endif
+ 
+ #ifdef CONFIG_MACH_SUN55I_A523
+ #define SUNXI_CPUCFG_BASE		0x08815000
+diff --git a/arch/arm/include/asm/arch-sunxi/sys_proto.h b/arch/arm/include/asm/arch-sunxi/sys_proto.h
+index 92c7721a..15970732 100644
+--- a/arch/arm/include/asm/arch-sunxi/sys_proto.h
++++ b/arch/arm/include/asm/arch-sunxi/sys_proto.h
+@@ -21,6 +21,7 @@ void sdelay(unsigned long);
+  * @sp:		BROM stack pointer
+  */
+ void return_to_fel(uint32_t lr, uint32_t sp);
++void sunxi_enter_fel(void);
+ 
+ /* Board / SoC level designware gmac init */
+ #if !defined CONFIG_XPL_BUILD && defined CONFIG_SUN7I_GMAC
+diff --git a/arch/arm/mach-sunxi/Kconfig b/arch/arm/mach-sunxi/Kconfig
+index 785811ae..6725ddc2 100644
+--- a/arch/arm/mach-sunxi/Kconfig
++++ b/arch/arm/mach-sunxi/Kconfig
+@@ -296,7 +296,7 @@ config SUNXI_SRAM_ADDRESS
+ 	hex
+ 	default 0x10000 if MACH_SUN9I || MACH_SUN50I || MACH_SUN50I_H5
+ 	default 0x44000 if MACH_SUN55I_A523
+-	default 0x48000 if MACH_SUN8I_T153
++	default 0x40000 if MACH_SUN8I_T153
+ 	default 0x20000 if SUN50I_GEN_H6 || SUNXI_GEN_NCAT2
+ 	default 0x0
+ 	help
+diff --git a/arch/arm/mach-sunxi/board.c b/arch/arm/mach-sunxi/board.c
+index 77be63f2..c5a5b4cc 100644
+--- a/arch/arm/mach-sunxi/board.c
++++ b/arch/arm/mach-sunxi/board.c
+@@ -475,8 +475,21 @@ u32 spl_mmc_boot_mode(struct mmc *mmc, const u32 boot_device)
+ 	return result;
+ }
+ 
++void sunxi_enter_fel(void)
++{
++	return_to_fel(fel_stash.sp,
++		      IS_ENABLED(CONFIG_MACH_SUN8I_T153) ? 0x20 : fel_stash.lr);
++}
++
+ void board_init_f(ulong dummy)
+ {
++#ifdef CONFIG_MACH_SUN8I_T153
++	if (readl((void __iomem *)SUNXI_RTC_FEL_REG) == SUNXI_RTC_FEL_MAGIC) {
++		writel(0, (void __iomem *)SUNXI_RTC_FEL_REG);
++		sunxi_enter_fel();
++	}
++#endif
++
+ 	sunxi_sram_init();
+ 
+ 	/* Enable non-secure access to some peripherals */
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+index 819a3db4..c1879a7b 100644
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -11,6 +11,7 @@
+  */
+ 
+ #include <clock_legacy.h>
++#include <command.h>
+ #include <dm.h>
+ #include <env.h>
+ #include <hang.h>
+@@ -37,6 +38,7 @@
+ #include <linux/types.h>
+ #ifndef CONFIG_ARM64
+ #include <asm/armv7.h>
++#include <asm/barriers.h>
+ #endif
+ #include <asm/gpio.h>
+ #include <sunxi_gpio.h>
+@@ -1025,3 +1027,24 @@ int board_fit_config_name_match(const char *name)
+ 	return ret;
+ }
+ #endif /* CONFIG_SPL_LOAD_FIT */
++
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_MACH_SUN8I_T153)
++static int do_sunxi_efex(struct cmd_tbl *cmdtp, int flag, int argc,
++			 char *const argv[])
++{
++	printf("Entering FEL (EFEX) mode...\n");
++	writel(SUNXI_RTC_FEL_MAGIC, (void __iomem *)SUNXI_RTC_FEL_REG);
++	readl((void __iomem *)SUNXI_RTC_FEL_REG);
++	dsb();
++	isb();
++	do_reset(NULL, 0, 0, NULL);
++
++	return 0;
++}
++
++U_BOOT_CMD(efex, 1, 0, do_sunxi_efex,
++	   "reboot into Allwinner BROM FEL (EFEX) mode", "");
++
++U_BOOT_CMD(fel, 1, 0, do_sunxi_efex,
++	   "reboot into Allwinner BROM FEL (EFEX) mode", "");
++#endif
+-- 
+2.34.1
+

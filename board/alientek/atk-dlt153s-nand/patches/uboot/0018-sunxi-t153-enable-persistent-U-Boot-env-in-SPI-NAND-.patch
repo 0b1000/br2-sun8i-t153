@@ -1,0 +1,63 @@
+From b5f27004732f399285d69047cf34a02391fd5e8f Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 03:38:46 +0800
+Subject: [PATCH 18/18] sunxi: t153: enable persistent U-Boot env in SPI-NAND
+ MTD partition
+
+Support ENVL_MTD in board/sunxi/board.c env_get_location() when
+CONFIG_ENV_IS_IN_MTD is enabled (prioritized for BOOT_DEVICE_SPI and
+the prio==0 fallback such as FEL boot, with zero behavior change for
+boards that do not enable ENV_IS_IN_MTD).
+
+Switch sun8i-t153-atk-dlt153s-nand_defconfig from CONFIG_ENV_IS_NOWHERE
+to CONFIG_ENV_IS_IN_MTD targeting the existing 'env' partition
+(0x1c0000..0x200000) with CONFIG_ENV_OFFSET=0x0, keep CONFIG_ENV_SIZE at
+the sunxi default (0x10000), and disable unused ENV_IS_IN_SPI_FLASH.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ board/sunxi/board.c                           | 4 ++++
+ configs/sun8i-t153-atk-dlt153s-nand_defconfig | 5 ++++-
+ 2 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+index c1879a7b..e25e154b 100644
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -162,6 +162,8 @@ enum env_location env_get_location(enum env_operation op, int prio)
+ 			return ENVL_NAND;
+ 		break;
+ 	case BOOT_DEVICE_SPI:
++		if (prio == 0 && IS_ENABLED(CONFIG_ENV_IS_IN_MTD))
++			return ENVL_MTD;
+ 		if (prio == 0 && IS_ENABLED(CONFIG_ENV_IS_IN_SPI_FLASH))
+ 			return ENVL_SPI_FLASH;
+ 		if (IS_ENABLED(CONFIG_ENV_IS_IN_FAT))
+@@ -182,6 +184,8 @@ enum env_location env_get_location(enum env_operation op, int prio)
+ 	 * or UBI, or NOWHERE, which is already handled above.
+ 	 */
+ 	if (prio == 0) {
++		if (IS_ENABLED(CONFIG_ENV_IS_IN_MTD))
++			return ENVL_MTD;
+ 		if (IS_ENABLED(CONFIG_ENV_IS_IN_FAT))
+ 			return ENVL_FAT;
+ 		if (IS_ENABLED(CONFIG_ENV_IS_IN_UBI))
+diff --git a/configs/sun8i-t153-atk-dlt153s-nand_defconfig b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+index 86545821..094bce42 100644
+--- a/configs/sun8i-t153-atk-dlt153s-nand_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+@@ -38,7 +38,10 @@ CONFIG_SPL_LOAD_FIT=y
+ CONFIG_ARMV7_PSCI_1_0=y
+ CONFIG_CMD_MTD=y
+ CONFIG_CMD_UBI=y
+-CONFIG_ENV_IS_NOWHERE=y
++CONFIG_ENV_OFFSET=0x0
++CONFIG_ENV_IS_IN_MTD=y
++CONFIG_ENV_MTD_DEV="env"
++# CONFIG_ENV_IS_IN_SPI_FLASH is not set
+ CONFIG_MTD=y
+ CONFIG_DM_MTD=y
+ CONFIG_MTD_SPI_NAND=y
+-- 
+2.34.1
+

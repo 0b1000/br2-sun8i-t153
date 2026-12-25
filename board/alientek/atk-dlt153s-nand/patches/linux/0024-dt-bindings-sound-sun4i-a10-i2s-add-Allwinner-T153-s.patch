@@ -1,0 +1,31 @@
+From 93f8b4376043ac055d168248eaa06e4c60afbf91 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:27 +0800
+Subject: [PATCH 24/35] dt-bindings: sound: sun4i-a10-i2s: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-i2s compatible string in
+allwinner,sun4i-a10-i2s.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../devicetree/bindings/sound/allwinner,sun4i-a10-i2s.yaml     | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/sound/allwinner,sun4i-a10-i2s.yaml b/Documentation/devicetree/bindings/sound/allwinner,sun4i-a10-i2s.yaml
+index ae86cb5f0..140b09805 100644
+--- a/Documentation/devicetree/bindings/sound/allwinner,sun4i-a10-i2s.yaml
++++ b/Documentation/devicetree/bindings/sound/allwinner,sun4i-a10-i2s.yaml
+@@ -23,6 +23,9 @@ properties:
+       - items:
+           - const: allwinner,sun8i-r40-i2s
+           - const: allwinner,sun8i-h3-i2s
++      - items:
++          - const: allwinner,sun8i-t153-i2s
++          - const: allwinner,sun50i-r329-i2s
+       - items:
+           - const: allwinner,sun8i-v3-i2s
+           - const: allwinner,sun8i-h3-i2s
+-- 
+2.34.1
+

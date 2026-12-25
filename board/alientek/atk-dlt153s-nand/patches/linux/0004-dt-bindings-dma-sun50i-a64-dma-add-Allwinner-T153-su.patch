@@ -1,0 +1,79 @@
+From d791d0e70e7cca9a9a7efdb1488f82cc43e7a1f2 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:32:27 +0800
+Subject: [PATCH 04/35] dt-bindings: dma: sun50i-a64-dma: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-dma compatible string and T153-specific
+clock and IRQ constraints in allwinner,sun50i-a64-dma.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../dma/allwinner,sun50i-a64-dma.yaml         | 25 ++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/dma/allwinner,sun50i-a64-dma.yaml b/Documentation/devicetree/bindings/dma/allwinner,sun50i-a64-dma.yaml
+index c3e14eb6c..452781429 100644
+--- a/Documentation/devicetree/bindings/dma/allwinner,sun50i-a64-dma.yaml
++++ b/Documentation/devicetree/bindings/dma/allwinner,sun50i-a64-dma.yaml
+@@ -12,6 +12,25 @@ maintainers:
+ 
+ allOf:
+   - $ref: dma-controller.yaml#
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: allwinner,sun8i-t153-dma
++    then:
++      properties:
++        clocks:
++          minItems: 3
++          maxItems: 3
++        clock-names:
++          minItems: 3
++          maxItems: 3
++    else:
++      properties:
++        clocks:
++          maxItems: 2
++        clock-names:
++          maxItems: 2
+ 
+ properties:
+   "#dma-cells":
+@@ -21,6 +40,7 @@ properties:
+   compatible:
+     oneOf:
+       - enum:
++          - allwinner,sun8i-t153-dma
+           - allwinner,sun20i-d1-dma
+           - allwinner,sun50i-a64-dma
+           - allwinner,sun50i-a100-dma
+@@ -43,12 +63,14 @@ properties:
+ 
+   clocks:
+     minItems: 1
+-    maxItems: 2
++    maxItems: 3
+ 
+   clock-names:
++    minItems: 1
+     items:
+       - const: bus
+       - const: mbus
++      - const: mbus-en
+ 
+   resets:
+     maxItems: 1
+@@ -67,6 +89,7 @@ if:
+     compatible:
+       contains:
+         enum:
++          - allwinner,sun8i-t153-dma
+           - allwinner,sun20i-d1-dma
+           - allwinner,sun50i-a100-dma
+           - allwinner,sun50i-h6-dma
+-- 
+2.34.1
+

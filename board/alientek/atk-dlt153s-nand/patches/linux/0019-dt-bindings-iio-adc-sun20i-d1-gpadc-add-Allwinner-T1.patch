@@ -1,0 +1,42 @@
+From 7cf33192cc7a20c4095c1a7478544daf886bf6d3 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:26 +0800
+Subject: [PATCH 19/35] dt-bindings: iio: adc: sun20i-d1-gpadc: add Allwinner
+ T153 (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-gpadc compatible string in
+allwinner,sun20i-d1-gpadc.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../bindings/iio/adc/allwinner,sun20i-d1-gpadc.yaml        | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/iio/adc/allwinner,sun20i-d1-gpadc.yaml b/Documentation/devicetree/bindings/iio/adc/allwinner,sun20i-d1-gpadc.yaml
+index 6467800d3..398d305cb 100644
+--- a/Documentation/devicetree/bindings/iio/adc/allwinner,sun20i-d1-gpadc.yaml
++++ b/Documentation/devicetree/bindings/iio/adc/allwinner,sun20i-d1-gpadc.yaml
+@@ -17,6 +17,7 @@ properties:
+           - allwinner,sun55i-a523-gpadc
+       - items:
+           - enum:
++              - allwinner,sun8i-t153-gpadc
+               - allwinner,sun50i-h616-gpadc
+           - const: allwinner,sun20i-d1-gpadc
+ 
+@@ -50,8 +51,10 @@ allOf:
+   - if:
+       properties:
+         compatible:
+-          enum:
+-            - allwinner,sun55i-a523-gpadc
++          contains:
++            enum:
++              - allwinner,sun8i-t153-gpadc
++              - allwinner,sun55i-a523-gpadc
+     then:
+       properties:
+         clocks:
+-- 
+2.34.1
+

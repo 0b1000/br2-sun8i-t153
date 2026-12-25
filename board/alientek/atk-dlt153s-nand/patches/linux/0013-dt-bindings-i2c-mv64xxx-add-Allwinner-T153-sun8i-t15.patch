@@ -1,0 +1,29 @@
+From 568f86a0a4dea10bfc387b3cbd585467fe858792 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:25 +0800
+Subject: [PATCH 13/35] dt-bindings: i2c: mv64xxx: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-i2c compatible string in
+marvell,mv64xxx-i2c.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ Documentation/devicetree/bindings/i2c/marvell,mv64xxx-i2c.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/i2c/marvell,mv64xxx-i2c.yaml b/Documentation/devicetree/bindings/i2c/marvell,mv64xxx-i2c.yaml
+index c4efcef59..2506e429a 100644
+--- a/Documentation/devicetree/bindings/i2c/marvell,mv64xxx-i2c.yaml
++++ b/Documentation/devicetree/bindings/i2c/marvell,mv64xxx-i2c.yaml
+@@ -29,6 +29,7 @@ properties:
+       - description: Allwinner SoCs with offload support
+         items:
+           - enum:
++              - allwinner,sun8i-t153-i2c
+               - allwinner,sun20i-d1-i2c
+               - allwinner,sun50i-a100-i2c
+               - allwinner,sun50i-h616-i2c
+-- 
+2.34.1
+

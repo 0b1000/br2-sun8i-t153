@@ -1,0 +1,57 @@
+From 9d9d178320dc3a451ce5ff2227fa71e98dd5c76d Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:24 +0800
+Subject: [PATCH 10/35] dt-bindings: rtc: sun6i-a31-rtc: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-rtc compatible string, clocks, and
+fixed nvmem-layout support in allwinner,sun6i-a31-rtc.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../bindings/rtc/allwinner,sun6i-a31-rtc.yaml     | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/rtc/allwinner,sun6i-a31-rtc.yaml b/Documentation/devicetree/bindings/rtc/allwinner,sun6i-a31-rtc.yaml
+index f2b91186e..3c732499c 100644
+--- a/Documentation/devicetree/bindings/rtc/allwinner,sun6i-a31-rtc.yaml
++++ b/Documentation/devicetree/bindings/rtc/allwinner,sun6i-a31-rtc.yaml
+@@ -31,6 +31,7 @@ properties:
+           - const: allwinner,sun8i-h3-rtc
+       - items:
+           - enum:
++              - allwinner,sun8i-t153-rtc
+               - allwinner,sun20i-d1-rtc
+               - allwinner,sun55i-a523-rtc
+               - allwinner,sun60i-a733-rtc
+@@ -63,6 +64,9 @@ properties:
+           the datasheet), at index 1,
+         - the Internal Oscillator, at index 2.
+ 
++  nvmem-layout:
++    $ref: /schemas/nvmem/layouts/nvmem-layout.yaml#
++
+ allOf:
+   - $ref: rtc.yaml#
+   - if:
+@@ -188,6 +192,17 @@ allOf:
+       properties:
+         clock-output-names: false
+ 
++  - if:
++      not:
++        properties:
++          compatible:
++            contains:
++              const: allwinner,sun8i-t153-rtc
++
++    then:
++      properties:
++        nvmem-layout: false
++
+ required:
+   - "#clock-cells"
+   - compatible
+-- 
+2.34.1
+

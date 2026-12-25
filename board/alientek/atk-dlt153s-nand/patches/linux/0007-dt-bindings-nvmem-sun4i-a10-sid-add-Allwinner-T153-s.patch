@@ -1,0 +1,29 @@
+From 66c6ce0bb8cd231eccc666aa8490757714bce822 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:32:28 +0800
+Subject: [PATCH 07/35] dt-bindings: nvmem: sun4i-a10-sid: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-sid compatible string in
+allwinner,sun4i-a10-sid.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../devicetree/bindings/nvmem/allwinner,sun4i-a10-sid.yaml       | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/nvmem/allwinner,sun4i-a10-sid.yaml b/Documentation/devicetree/bindings/nvmem/allwinner,sun4i-a10-sid.yaml
+index f67470b8a..dce5ceafb 100644
+--- a/Documentation/devicetree/bindings/nvmem/allwinner,sun4i-a10-sid.yaml
++++ b/Documentation/devicetree/bindings/nvmem/allwinner,sun4i-a10-sid.yaml
+@@ -25,6 +25,7 @@ properties:
+       - const: allwinner,sun50i-a64-sid
+       - items:
+           - enum:
++              - allwinner,sun8i-t153-sid
+               - allwinner,sun50i-a100-sid
+               - allwinner,sun50i-h616-sid
+               - allwinner,sun55i-a523-sid
+-- 
+2.34.1
+

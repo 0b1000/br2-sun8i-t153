@@ -1,0 +1,141 @@
+From 761098e48a626382dd1a773a8591b5f1304c0752 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 02:38:37 +0800
+Subject: [PATCH 16/18] dts: upstream: arm: allwinner: sync T153 SPI2 and
+ ESP-Hosted overlay
+
+Mirror sun8i-t153.dtsi (spi2 controller and PE1-PE4 pinmux) and
+sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso from linux-7.3 to keep
+dts/upstream in sync, and register the new overlay in MAINTAINERS.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ board/sunxi/MAINTAINERS                       |  1 +
+ ...-t153-atk-dlt153s-nand-esp-hosted-spi.dtso | 63 +++++++++++++++++++
+ .../src/arm/allwinner/sun8i-t153.dtsi         | 23 +++++++
+ 3 files changed, 87 insertions(+)
+ create mode 100644 dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+
+diff --git a/board/sunxi/MAINTAINERS b/board/sunxi/MAINTAINERS
+index 87fbda73..e1f5c5d5 100644
+--- a/board/sunxi/MAINTAINERS
++++ b/board/sunxi/MAINTAINERS
+@@ -650,4 +650,5 @@ F:	board/sunxi/atk-dlt153s-nand.env
+ F:	configs/sun8i-t153-atk-dlt153s-nand_defconfig
+ F:	dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+ F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+ F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+new file mode 100644
+index 00000000..bac4683e
+--- /dev/null
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Devicetree overlay for an Espressif coprocessor running esp-hosted-linux
++ * (ESP32/S2/S3/C2/C3/C5/C6/C61) over SPI2 on the ATK-DLT153S-NAND expansion header.
++ *
++ * Adjust reset-gpios, handshake-gpios, and data-ready-gpios to match the
++ * actual expansion header wiring. Avoid PK10 (pwm0_ch6_pk_pins), PJ0 (hp-det),
++ * PJ3 (heartbeat), PE0/PE9 (GMAC PHY reset), PE7 (USB hub reset), and
++ * PE5/PE6 (uart5).
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++
++&pio {
++	/*
++	 * Switch PK (irq bank 8) debounce from 32 kHz LOSC (31.25 us) to
++	 * 24 MHz HOSC / 32 (1.33 us) so short ESP Handshake pulses are not
++	 * filtered out between SPI transactions.
++	 */
++	input-debounce = <0 0 0 0 0 0 0 0 1>;
++
++	spi2_esp_data_pins: spi2-esp-data-pins {
++		pins = "PE2", "PE3";
++		function = "spi2";
++		drive-strength = <20>;
++	};
++
++	spi2_esp_pullup_pins: spi2-esp-pullup-pins {
++		pins = "PE1", "PE4";
++		function = "spi2";
++		drive-strength = <20>;
++		bias-pull-up;
++	};
++};
++
++&spi2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi2_esp_data_pins>, <&spi2_esp_pullup_pins>;
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	esp32_spi: esp32-spi@0 {
++		compatible = "espressif,esp32-spi";
++		reg = <0>;
++		spi-max-frequency = <24000000>;
++
++		/*
++		 * ESP-Hosted default is SPI mode 2 (CPOL=1, CPHA=0).
++		 * Must match firmware CONFIG_ESP_SPI_MODE.
++		 */
++		spi-cpol;
++
++		/* Free 3.3 V GPIOs on the expansion header (all EINT-capable) */
++		reset-gpios = <&pio 10 7 GPIO_ACTIVE_LOW>;      /* PK7: ESP EN/RST */
++		handshake-gpios = <&pio 10 8 GPIO_ACTIVE_HIGH>; /* PK8: ESP handshake */
++		data-ready-gpios = <&pio 10 9 GPIO_ACTIVE_HIGH>; /* PK9: ESP data-ready */
++		status = "okay";
++	};
++};
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+index 012c9dde..a1f36806 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+@@ -581,6 +581,12 @@
+ 				drive-strength = <20>;
+ 			};
+ 
++			spi2_pe_pins: spi2-pe-pins {
++				pins = "PE1", "PE2", "PE3", "PE4";
++				function = "spi2";
++				drive-strength = <20>;
++			};
++
+ 			uart0_pb_pins: uart0-pb-pins {
+ 				pins = "PB9", "PB10";
+ 				function = "uart0";
+@@ -679,6 +685,23 @@
+ 			status = "disabled";
+ 		};
+ 
++		spi2: spi@4027000 {
++			compatible = "allwinner,sun8i-t153-spi",
++				     "allwinner,sun50i-r329-spi";
++			reg = <0x04027000 0x1000>;
++			interrupts = <GIC_SPI 18 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_SPI2_AHB>, <&ccu CLK_SPI2>;
++			clock-names = "ahb", "mod";
++			resets = <&ccu RST_BUS_SPI2>;
++			dmas = <&dma 24>, <&dma 24>;
++			dma-names = "rx", "tx";
++			pinctrl-names = "default";
++			pinctrl-0 = <&spi2_pe_pins>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		usbphy: phy@4100000 {
+ 			compatible = "allwinner,sun8i-t153-usb-phy";
+ 			reg = <0x04100000 0x100>,
+-- 
+2.34.1
+

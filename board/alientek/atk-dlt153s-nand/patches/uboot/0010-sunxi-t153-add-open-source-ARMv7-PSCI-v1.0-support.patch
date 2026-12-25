@@ -1,0 +1,390 @@
+From c170e4371085fdaef2d040815894699c7a2f1ad2 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:29:31 +0800
+Subject: [PATCH 10/18] sunxi: t153: add open-source ARMv7 PSCI v1.0 support
+
+Implement open-source ARMv7 PSCI v1.0 (psci_cpu_on, psci_cpu_off,
+psci_system_reset, psci_version, psci_features, psci_arch_cpu_entry)
+and T153 SPC/TZPC Non-Secure peripheral unlock plus CPUIDLE hardware
+sequencer initialization in arch/arm/cpu/armv7/sunxi/psci.c.
+
+Configure T153 GIC400 base (0x03400000), R_CPUCFG/CPUIDLE base
+(0x07050000), and SRAM_C secure monitor base (0x00044000).
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/cpu/armv7/Kconfig                    |  12 +-
+ arch/arm/cpu/armv7/sunxi/psci.c               | 228 ++++++++++++++++++
+ .../include/asm/arch-sunxi/cpu_sunxi_ncat2.h  |   7 +-
+ arch/arm/mach-sunxi/Kconfig                   |   4 +
+ configs/sun8i-t153-atk-dlt153s-nand_defconfig |   1 +
+ 5 files changed, 243 insertions(+), 9 deletions(-)
+
+diff --git a/arch/arm/cpu/armv7/Kconfig b/arch/arm/cpu/armv7/Kconfig
+index 18e7aed9..e47a2c41 100644
+--- a/arch/arm/cpu/armv7/Kconfig
++++ b/arch/arm/cpu/armv7/Kconfig
+@@ -30,7 +30,8 @@ config ARMV7_BOOT_SEC_DEFAULT
+ config HAS_ARMV7_SECURE_BASE
+ 	bool "Enable support for a hardware secure memory area"
+ 	default y if ARCH_LS1021A || ARCH_MX7 || ARCH_MX7ULP || ARCH_STM32MP \
+-			|| MACH_SUN6I || MACH_SUN7I || MACH_SUN8I || TEGRA124
++			|| MACH_SUN6I || MACH_SUN7I || MACH_SUN8I \
++			|| MACH_SUN8I_T153 || TEGRA124
+ 
+ config ARMV7_SECURE_BASE
+ 	hex "Base address for secure mode memory"
+@@ -41,7 +42,7 @@ config ARMV7_SECURE_BASE
+ 	default 0x2f000000 if ARCH_MX7ULP
+ 	default 0x10010000 if ARCH_LS1021A
+ 	default 0x00900000 if ARCH_MX7
+-	default 0x00044000 if MACH_SUN8I
++	default 0x00044000 if MACH_SUN8I || MACH_SUN8I_T153
+ 	default 0x00020000 if MACH_SUN6I || MACH_SUN7I
+ 
+ config ARMV7_SECURE_RESERVE_SIZE
+@@ -54,17 +55,18 @@ config ARMV7_SECURE_RESERVE_SIZE
+ config ARMV7_SECURE_MAX_SIZE
+ 	hex
+ 	depends on ARMV7_SECURE_BASE && ARCH_STM32MP || MACH_SUN6I \
+-			|| MACH_SUN7I || MACH_SUN8I
+-	default 0xbc00 if MACH_SUN8I && !MACH_SUN8I_H3
++			|| MACH_SUN7I || MACH_SUN8I || MACH_SUN8I_T153
++	default 0xbc00 if (MACH_SUN8I && !MACH_SUN8I_H3) || MACH_SUN8I_T153
+ 	default 0x3c00 if MACH_SUN8I && MACH_SUN8I_H3
+ 	default 0x10000
+ 
+ config ARM_GIC_BASE_ADDRESS
+ 	hex
+ 	depends on ARMV7_NONSEC
+-	depends on ARCH_EXYNOS5 || MACH_SUN8I_R528
++	depends on ARCH_EXYNOS5 || MACH_SUN8I_R528 || MACH_SUN8I_T153
+ 	default 0x10480000 if ARCH_EXYNOS5
+ 	default 0x03020000 if MACH_SUN8I_R528
++	default 0x03400000 if MACH_SUN8I_T153
+ 	help
+ 	  Override the GIC base address if the Arm Cortex defined
+ 	  CBAR/PERIPHBASE system register holds the wrong value.
+diff --git a/arch/arm/cpu/armv7/sunxi/psci.c b/arch/arm/cpu/armv7/sunxi/psci.c
+index 4c30f329..760fba3d 100644
+--- a/arch/arm/cpu/armv7/sunxi/psci.c
++++ b/arch/arm/cpu/armv7/sunxi/psci.c
+@@ -10,6 +10,7 @@
+ #include <asm/cache.h>
+ 
+ #include <asm/arch/cpu.h>
++#include <asm/arch/watchdog.h>
+ #include <asm/armv7.h>
+ #include <asm/gic.h>
+ #include <asm/io.h>
+@@ -59,6 +60,28 @@
+ 
+ #define SUN8I_R528_C0_STATUS_STANDBYWFI		(16)
+ 
++/*
++ * T153 uses a dedicated CPUIDLE/R_CPUCFG hardware sequencer at 0x07050000
++ * for secondary core bring-up and power-down, plus SPC/TZPC controllers
++ * for Non-Secure peripheral access.
++ */
++#define SUN8I_T153_CPU_ENTRY(cpu)		(0x0070 + (cpu) * 0x4)
++#define SUN8I_T153_CPU_STATE(cpu)		(0x1050 + (cpu) * 0x4)
++#define SUN8I_T153_CPU_PWR_CTRL(cpu)		(0x1070 + (cpu) * 0x4)
++#define SUN8I_T153_CPU_SW_WAKEUP(cpu)		(0x1080 + (cpu) * 0x4)
++#define SUN8I_T153_CPUIDLE_EN			(0x1100)
++#define SUN8I_T153_CPUIDLE_DLY0			(0x1140)
++#define SUN8I_T153_CPUIDLE_DLY1			(0x1144)
++
++#define SUN8I_T153_SPC_BASE			0x02006000
++#define SUN8I_T153_R_SPC_BASE			0x07020000
++#define SUN8I_T153_CPUX_SPC_BASE		0x08150000
++#define SUN8I_T153_DMAC0_SEC_REG		0x03001020
++#define SUN8I_T153_HSTIMER_SEC_REG		0x03008008
++#define SUN8I_T153_MCU_TIMER_SEC_REG		0x01a08008
++#define SUN8I_T153_PIO_SEC_BASE			0x036040f0
++#define SUN8I_T153_R_PIO_SEC_REG		0x07096570
++
+ /* Only newer cores have this additional IP block. */
+ #ifndef SUNXI_R_CPUCFG_BASE
+ #define SUNXI_R_CPUCFG_BASE			0
+@@ -299,6 +322,51 @@ int __secure psci_cpu_on(u32 __always_unused unused, u32 mpidr, u32 pc,
+ {
+ 	u32 cpu = (mpidr & 0x3);
+ 
++	if (IS_ENABLED(CONFIG_MACH_SUN8I_T153)) {
++		int timeout;
++
++		if ((mpidr & ~0x3U) || cpu == 0 ||
++		    cpu >= CONFIG_ARMV7_PSCI_NR_CPUS)
++			return ARM_PSCI_RET_INVAL;
++
++		if ((readl(SUNXI_R_CPUCFG_BASE +
++			   SUN8I_T153_CPU_STATE(cpu)) & 0xff) != 0xff)
++			return ARM_PSCI_RET_ALREADY_ON;
++
++		psci_save(cpu, pc, context_id);
++
++		writel((u32)&psci_cpu_entry,
++		       SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPU_ENTRY(cpu));
++		setbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_SW_WAKEUP(cpu), BIT(0));
++
++		timeout = 1000000;
++		while (((readl(SUNXI_R_CPUCFG_BASE +
++			       SUN8I_T153_CPU_STATE(cpu)) & 0xff) != 0xff) &&
++		       --timeout > 0)
++			;
++		if (!timeout) {
++			clrbits_le32(SUNXI_R_CPUCFG_BASE +
++				     SUN8I_T153_CPU_SW_WAKEUP(cpu), BIT(0));
++			return ARM_PSCI_RET_INTERNAL_FAILURE;
++		}
++
++		setbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_SW_WAKEUP(cpu), BIT(16));
++		timeout = 1000000;
++		while ((readl(SUNXI_R_CPUCFG_BASE +
++			      SUN8I_T153_CPU_SW_WAKEUP(cpu)) & BIT(16)) &&
++		       --timeout > 0)
++			;
++		if (!timeout) {
++			clrbits_le32(SUNXI_R_CPUCFG_BASE +
++				     SUN8I_T153_CPU_SW_WAKEUP(cpu), BIT(0));
++			return ARM_PSCI_RET_INTERNAL_FAILURE;
++		}
++
++		return ARM_PSCI_RET_SUCCESS;
++	}
++
+ 	/* store target PC and context id */
+ 	psci_save(cpu, pc, context_id);
+ 
+@@ -328,6 +396,33 @@ int __secure psci_cpu_on(u32 __always_unused unused, u32 mpidr, u32 pc,
+ 
+ s32 __secure psci_cpu_off(void)
+ {
++	if (IS_ENABLED(CONFIG_MACH_SUN8I_T153)) {
++		u32 mpidr, cpu;
++
++		asm volatile("mrc p15, 0, %0, c0, c0, 5" : "=r" (mpidr));
++		cpu = mpidr & 0x3;
++		if (cpu >= CONFIG_ARMV7_PSCI_NR_CPUS)
++			return ARM_PSCI_RET_INVAL;
++
++		/*
++		 * Arm the T153 CPUIDLE hardware sequencer power-down request
++		 * (PWR_CTRL BIT(16)) before flushing caches and issuing WFI.
++		 */
++		setbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_SW_WAKEUP(cpu), BIT(0));
++		writel((u32)&psci_cpu_entry,
++		       SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPU_ENTRY(cpu));
++		setbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_PWR_CTRL(cpu), BIT(16));
++
++		psci_cpu_off_common();
++		dsb();
++		isb();
++
++		while (1)
++			wfi();
++	}
++
+ 	psci_cpu_off_common();
+ 
+ 	/* Ask CPU0 via SGI15 to pull the rug... */
+@@ -339,10 +434,143 @@ s32 __secure psci_cpu_off(void)
+ 		wfi();
+ }
+ 
++void __secure psci_arch_cpu_entry(void)
++{
++	if (IS_ENABLED(CONFIG_MACH_SUN8I_T153)) {
++		u32 mpidr;
++
++		asm volatile("mrc p15, 0, %0, c0, c0, 5" : "=r" (mpidr));
++		clrbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_SW_WAKEUP(mpidr & 0x3), BIT(0));
++	}
++}
++
++#ifdef CONFIG_MACH_SUN8I_T153
++void __secure psci_system_reset(void)
++{
++	writel(SUN8I_T153_WDT_KEY | BIT(0),
++	       SUNXI_TIMER_BASE + SUN8I_T153_WDT_SRST_REG);
++	writel(SUN8I_T153_WDT_KEY | BIT(0),
++	       SUNXI_TIMER_BASE + SUN8I_T153_WDT_CFG_REG);
++	writel(SUN8I_T153_WDT_KEY | 0x11,
++	       SUNXI_TIMER_BASE + SUN8I_T153_WDT_MODE_REG);
++
++	while (1)
++		wfi();
++}
++
++s32 __secure psci_affinity_info(u32 __always_unused function_id,
++				u32 target_affinity,
++				u32 lowest_affinity_level)
++{
++	u32 cpu = target_affinity & 0x3;
++
++	if (lowest_affinity_level > 0)
++		return ARM_PSCI_RET_INVAL;
++
++	if (target_affinity & ~0x3U)
++		return ARM_PSCI_RET_INVAL;
++
++	if (cpu >= CONFIG_ARMV7_PSCI_NR_CPUS)
++		return ARM_PSCI_RET_INVAL;
++
++	if ((readl(SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPU_STATE(cpu)) & 0xff) ==
++	    0xff)
++		return PSCI_AFFINITY_LEVEL_OFF;
++
++	return PSCI_AFFINITY_LEVEL_ON;
++}
++
++u32 __secure psci_version(void)
++{
++	if (IS_ENABLED(CONFIG_ARMV7_PSCI_1_0))
++		return ARM_PSCI_VER_1_0;
++	if (IS_ENABLED(CONFIG_ARMV7_PSCI_0_2))
++		return ARM_PSCI_VER_0_2;
++
++	return ARM_PSCI_RET_NI;
++}
++
++s32 __secure psci_features(u32 __always_unused function_id, u32 psci_fid)
++{
++	if (!IS_ENABLED(CONFIG_ARMV7_PSCI_1_0))
++		return ARM_PSCI_RET_NI;
++
++	switch (psci_fid) {
++	case ARM_PSCI_0_2_FN_PSCI_VERSION:
++	case ARM_PSCI_0_2_FN_CPU_OFF:
++	case ARM_PSCI_0_2_FN_CPU_ON:
++	case ARM_PSCI_0_2_FN_AFFINITY_INFO:
++	case ARM_PSCI_0_2_FN_SYSTEM_RESET:
++	case ARM_PSCI_1_0_FN_PSCI_FEATURES:
++		return 0;
++	default:
++		return ARM_PSCI_RET_NI;
++	}
++}
++#endif
++
++void psci_board_init(void)
++{
++	static const u16 pio_sec_offs[] = {
++		0x000, 0x080, 0x100, 0x180, 0x200, 0x280, 0x300, 0x480, 0x500
++	};
++	int i;
++
++	if (!IS_ENABLED(CONFIG_MACH_SUN8I_T153))
++		return;
++
++	/* Unlock main SPC decoder ports (0..7) for Non-Secure access */
++	for (i = 0; i < 8; i++)
++		writel(0xffffffff, SUN8I_T153_SPC_BASE + 0x04 + i * 0x10);
++
++	/* Unlock CPUX SPC */
++	writel(0, SUN8I_T153_CPUX_SPC_BASE + 0x00);
++	writel(0, SUN8I_T153_CPUX_SPC_BASE + 0x04);
++	writel(0, SUN8I_T153_CPUX_SPC_BASE + 0x08);
++
++	/* Unlock R_SPC decoder ports (0..2) */
++	for (i = 0; i < 3; i++)
++		writel(0xffffffff, SUN8I_T153_R_SPC_BASE + 0x04 + i * 0x10);
++
++	/* Enable Non-Secure access to R_PRCM, CCU, DMAC0, and SPC misc */
++	setbits_le32(SUNXI_PRCM_BASE + 0x290, 0x7);
++	writel(0x7, SUNXI_CCM_BASE + 0x1f00);
++	writel(0xffff, SUN8I_T153_DMAC0_SEC_REG);
++	writel(~BIT(7), SUN8I_T153_SPC_BASE + 0xe0);
++
++	/* Clear HSTIMER and MCU_TIMER security bits */
++	writel(0x80000002, SUNXI_CCM_BASE + 0x800);
++	writel(0x00010001, SUNXI_CCM_BASE + 0x850);
++	writel(0, SUN8I_T153_HSTIMER_SEC_REG);
++	writel(0x80000002, SUNXI_CCM_BASE + 0x860);
++	writel(0x00010001, SUNXI_CCM_BASE + 0x870);
++	writel(0, SUN8I_T153_MCU_TIMER_SEC_REG);
++
++	/* Unlock all PIO and R_PIO banks for Non-Secure access */
++	for (i = 0; i < ARRAY_SIZE(pio_sec_offs); i++)
++		writel(0, SUN8I_T153_PIO_SEC_BASE + pio_sec_offs[i]);
++	writel(0, SUN8I_T153_R_PIO_SEC_REG);
++
++	/* Initialize T153 CPUIDLE hardware power sequencer */
++	for (i = 0; i < 4; i++)
++		setbits_le32(SUNXI_R_CPUCFG_BASE +
++			     SUN8I_T153_CPU_PWR_CTRL(i), BIT(4));
++	writel(24, SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPUIDLE_DLY1);
++	writel(24, SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPUIDLE_DLY0);
++	writel(0x16aa0000, SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPUIDLE_EN);
++	writel(0xaa160001, SUNXI_R_CPUCFG_BASE + SUN8I_T153_CPUIDLE_EN);
++	clrbits_le32(SUNXI_R_CPUCFG_BASE +
++		     SUN8I_T153_CPU_SW_WAKEUP(0), BIT(0));
++}
++
+ void __secure psci_arch_init(void)
+ {
+ 	u32 reg;
+ 
++	if (IS_ENABLED(CONFIG_MACH_SUN8I_T153))
++		return;
++
+ 	/* SGI15 as Group-0 */
+ 	clrbits_le32(GICD_BASE + GICD_IGROUPRn, BIT(15));
+ 
+diff --git a/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h b/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
+index 601552bf..773cca11 100644
+--- a/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
++++ b/arch/arm/include/asm/arch-sunxi/cpu_sunxi_ncat2.h
+@@ -43,14 +43,13 @@
+ #define SUNXI_MMC1_BASE			0x04021000
+ #define SUNXI_MMC2_BASE			0x04022000
+ 
+-#ifndef CONFIG_MACH_SUN55I_A523
++#if defined(CONFIG_MACH_SUN55I_A523) || defined(CONFIG_MACH_SUN8I_T153)
++#define SUNXI_R_CPUCFG_BASE		0x07050000
++#else
+ #define SUNXI_R_CPUCFG_BASE		0x07000400
+ #endif
+ #define SUNXI_PRCM_BASE			0x07010000
+ #define SUNXI_R_WDOG_BASE		0x07020400
+-#ifdef CONFIG_MACH_SUN55I_A523
+-#define SUNXI_R_CPUCFG_BASE		0x07050000
+-#endif
+ #define SUNXI_R_TWI_BASE		0x07081400
+ #define SUNXI_RTC_BASE			0x07090000
+ #ifdef CONFIG_MACH_SUN8I_T153
+diff --git a/arch/arm/mach-sunxi/Kconfig b/arch/arm/mach-sunxi/Kconfig
+index 6725ddc2..c87fbdbb 100644
+--- a/arch/arm/mach-sunxi/Kconfig
++++ b/arch/arm/mach-sunxi/Kconfig
+@@ -562,6 +562,10 @@ config MACH_SUN8I_R528
+ config MACH_SUN8I_T153
+ 	bool "sun8i (Allwinner T153)"
+ 	select CPU_V7A
++	select CPU_V7_HAS_NONSEC
++	select CPU_V7_HAS_VIRT
++	select ARCH_SUPPORT_PSCI
++	select SPL_ARMV7_SET_CORTEX_SMPEN
+ 	select SYS_ARCH_TIMER
+ 	select SUNXI_GEN_NCAT2
+ 	select SUNXI_V3_PINCTRL
+diff --git a/configs/sun8i-t153-atk-dlt153s-nand_defconfig b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+index f7df2895..40d8ba7f 100644
+--- a/configs/sun8i-t153-atk-dlt153s-nand_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+@@ -27,6 +27,7 @@ CONFIG_BOOTSTD=y
+ # CONFIG_BINMAN_FDT is not set
+ CONFIG_SPL_LOAD_FIT=y
+ # CONFIG_SPL_FIT_IMAGE_TINY is not set
++CONFIG_ARMV7_PSCI_1_0=y
+ CONFIG_CMD_MTD=y
+ CONFIG_CMD_UBI=y
+ CONFIG_ENV_IS_NOWHERE=y
+-- 
+2.34.1
+

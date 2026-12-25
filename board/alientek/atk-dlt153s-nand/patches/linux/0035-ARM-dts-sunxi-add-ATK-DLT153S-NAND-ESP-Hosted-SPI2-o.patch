@@ -1,0 +1,108 @@
+From 82276c12deabb3db35aeda994f7ae5098fe7dec4 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 22:20:28 +0800
+Subject: [PATCH 35/35] ARM: dts: sunxi: add ATK-DLT153S-NAND ESP-Hosted SPI2
+ overlay
+
+Add an optional Device Tree overlay enabling SPI2 and an espressif,esp32-spi child node on the expansion header (PK7/PK8/PK9 as initial reset/handshake/data-ready GPIOs, SPI mode 2, 10 MHz).
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/Makefile          |  3 +
+ ...-t153-atk-dlt153s-nand-esp-hosted-spi.dtso | 63 +++++++++++++++++++
+ 2 files changed, 66 insertions(+)
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+
+diff --git a/arch/arm/boot/dts/allwinner/Makefile b/arch/arm/boot/dts/allwinner/Makefile
+index d92d14c14..68aa68754 100644
+--- a/arch/arm/boot/dts/allwinner/Makefile
++++ b/arch/arm/boot/dts/allwinner/Makefile
+@@ -270,6 +270,7 @@ dtb-$(CONFIG_MACH_SUN8I) += \
+ 	sun8i-t113s-netcube-nagami-basic-carrier.dtb \
+ 	sun8i-t113s-netcube-nagami-keypad-carrier.dtb \
+ 	sun8i-t153-atk-dlt153s-nand.dtb \
++	sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtb \
+ 	sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtb \
+ 	sun8i-t3-cqa3t-bv3.dtb \
+ 	sun8i-v3-sl631-imx179.dtb \
+@@ -282,6 +283,8 @@ sun8i-h2-plus-orangepi-zero-interface-board-dtbs += \
+ 	sun8i-h2-plus-orangepi-zero.dtb sun8i-orangepi-zero-interface-board.dtbo
+ sun8i-h3-orangepi-zero-plus2-interface-board-dtbs += \
+ 	sun8i-h3-orangepi-zero-plus2.dtb sun8i-orangepi-zero-interface-board.dtbo
++sun8i-t153-atk-dlt153s-nand-esp-hosted-spi-dtbs += \
++	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtbo
+ sun8i-t153-atk-dlt153s-nand-rgb-7-600p-dtbs += \
+ 	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtbo
+ dtb-$(CONFIG_MACH_SUN9I) += \
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+new file mode 100644
+index 000000000..bac4683e9
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Devicetree overlay for an Espressif coprocessor running esp-hosted-linux
++ * (ESP32/S2/S3/C2/C3/C5/C6/C61) over SPI2 on the ATK-DLT153S-NAND expansion header.
++ *
++ * Adjust reset-gpios, handshake-gpios, and data-ready-gpios to match the
++ * actual expansion header wiring. Avoid PK10 (pwm0_ch6_pk_pins), PJ0 (hp-det),
++ * PJ3 (heartbeat), PE0/PE9 (GMAC PHY reset), PE7 (USB hub reset), and
++ * PE5/PE6 (uart5).
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++
++&pio {
++	/*
++	 * Switch PK (irq bank 8) debounce from 32 kHz LOSC (31.25 us) to
++	 * 24 MHz HOSC / 32 (1.33 us) so short ESP Handshake pulses are not
++	 * filtered out between SPI transactions.
++	 */
++	input-debounce = <0 0 0 0 0 0 0 0 1>;
++
++	spi2_esp_data_pins: spi2-esp-data-pins {
++		pins = "PE2", "PE3";
++		function = "spi2";
++		drive-strength = <20>;
++	};
++
++	spi2_esp_pullup_pins: spi2-esp-pullup-pins {
++		pins = "PE1", "PE4";
++		function = "spi2";
++		drive-strength = <20>;
++		bias-pull-up;
++	};
++};
++
++&spi2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi2_esp_data_pins>, <&spi2_esp_pullup_pins>;
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	esp32_spi: esp32-spi@0 {
++		compatible = "espressif,esp32-spi";
++		reg = <0>;
++		spi-max-frequency = <24000000>;
++
++		/*
++		 * ESP-Hosted default is SPI mode 2 (CPOL=1, CPHA=0).
++		 * Must match firmware CONFIG_ESP_SPI_MODE.
++		 */
++		spi-cpol;
++
++		/* Free 3.3 V GPIOs on the expansion header (all EINT-capable) */
++		reset-gpios = <&pio 10 7 GPIO_ACTIVE_LOW>;      /* PK7: ESP EN/RST */
++		handshake-gpios = <&pio 10 8 GPIO_ACTIVE_HIGH>; /* PK8: ESP handshake */
++		data-ready-gpios = <&pio 10 9 GPIO_ACTIVE_HIGH>; /* PK9: ESP data-ready */
++		status = "okay";
++	};
++};
+-- 
+2.34.1
+

@@ -1,0 +1,69 @@
+From dded31fdb83ef20e90bf8ebab0aed3edf04f6f79 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 03:50:17 +0800
+Subject: [PATCH 12/18] sunxi: t153: enable boot.scr bootmeth and move
+ kernel_addr_r clear of E907
+
+Enable CONFIG_BOOTSTD_FULL and CONFIG_BOOTMETH_SCRIPT for the
+ATK-DLT153S-NAND defconfig so that "bootflow scan -b" is supported
+without failing with "Flags not supported" and boots distributions
+that ship /boot/boot.scr, such as Armbian on a TF card. The existing
+"run nand_boot" fallback in CONFIG_BOOTCOMMAND still boots the
+SPI-NAND Buildroot system when no card or no bootable flow is found.
+
+The board device tree reserves 0x42100000..0x42500000 as no-map memory
+for the E907 coprocessor, which U-Boot marks as LMB_NOOVERWRITE. The
+generic sunxi KERNEL_ADDR_R of 0x42000000 overlaps it when a 6 MiB
+zImage is loaded from a filesystem, so the LMB check aborts the load.
+Add a MACH_SUN8I_T153 specific load address block that places the
+kernel at 0x46000000 and keeps the remaining buffers at their usual
+locations.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ configs/sun8i-t153-atk-dlt153s-nand_defconfig |  2 ++
+ include/configs/sunxi-common.h                | 15 +++++++++++++++
+ 2 files changed, 17 insertions(+)
+
+diff --git a/configs/sun8i-t153-atk-dlt153s-nand_defconfig b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+index 71c707b5..70dcfd69 100644
+--- a/configs/sun8i-t153-atk-dlt153s-nand_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s-nand_defconfig
+@@ -31,6 +31,8 @@ CONFIG_SPL_STACK_R_MALLOC_SIMPLE_LEN=0x200000
+ CONFIG_USE_BOOTCOMMAND=y
+ CONFIG_ENV_SOURCE_FILE="atk-dlt153s-nand"
+ CONFIG_BOOTCOMMAND="bootflow scan -b; run nand_boot"
++CONFIG_BOOTSTD_FULL=y
++CONFIG_BOOTMETH_SCRIPT=y
+ CONFIG_SPL_LOAD_FIT=y
+ # CONFIG_SPL_FIT_IMAGE_TINY is not set
+ CONFIG_ARMV7_PSCI_1_0=y
+diff --git a/include/configs/sunxi-common.h b/include/configs/sunxi-common.h
+index 68148244..c83330de 100644
+--- a/include/configs/sunxi-common.h
++++ b/include/configs/sunxi-common.h
+@@ -91,6 +91,21 @@
+ #define FDTOVERLAY_ADDR_R __stringify(SDRAM_OFFSET(FE00000))
+ #define RAMDISK_ADDR_R    __stringify(SDRAM_OFFSET(FF00000))
+ 
++#elif defined(CONFIG_MACH_SUN8I_T153)
++/*
++ * T153 reserves 0x42100000..0x42400000 (no-map) for the E907 coprocessor,
++ * so the generic 0x42000000 kernel address overlaps it and the LMB check
++ * rejects loading a zImage there. Place the kernel at 96M instead, keeping
++ * the other buffers at their generic 256M-class locations.
++ */
++#define BOOTM_SIZE        __stringify(0xa000000)
++#define KERNEL_ADDR_R     __stringify(SDRAM_OFFSET(6000000))
++#define FDT_ADDR_R        __stringify(SDRAM_OFFSET(3000000))
++#define SCRIPT_ADDR_R     __stringify(SDRAM_OFFSET(3100000))
++#define PXEFILE_ADDR_R    __stringify(SDRAM_OFFSET(3200000))
++#define FDTOVERLAY_ADDR_R __stringify(SDRAM_OFFSET(3300000))
++#define RAMDISK_ADDR_R    __stringify(SDRAM_OFFSET(3400000))
++
+ #elif (CONFIG_SUNXI_MINIMUM_DRAM_MB >= 256)
+ /*
+  * 160M RAM (256M minimum minus 64MB heap + 32MB for u-boot, stack, fb, etc.
+-- 
+2.34.1
+

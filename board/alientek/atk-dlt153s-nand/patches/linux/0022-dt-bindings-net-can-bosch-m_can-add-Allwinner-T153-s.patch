@@ -1,0 +1,97 @@
+From 2e0b4fcbbc6d5288bc12ff46dbc4beb912b9bd7f Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 17:06:26 +0800
+Subject: [PATCH 22/35] dt-bindings: net: can: bosch,m_can: add Allwinner T153
+ (sun8i-t153) compatible
+
+Document the allwinner,sun8i-t153-can compatible string and reset
+properties in bosch,m_can.yaml.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../bindings/net/can/bosch,m_can.yaml         | 49 ++++++++++++++++++-
+ 1 file changed, 47 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/net/can/bosch,m_can.yaml b/Documentation/devicetree/bindings/net/can/bosch,m_can.yaml
+index 2c9d37975..a240f9d60 100644
+--- a/Documentation/devicetree/bindings/net/can/bosch,m_can.yaml
++++ b/Documentation/devicetree/bindings/net/can/bosch,m_can.yaml
+@@ -13,10 +13,46 @@ maintainers:
+ 
+ allOf:
+   - $ref: can-controller.yaml#
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: allwinner,sun8i-t153-can
++    then:
++      properties:
++        clocks:
++          minItems: 3
++          maxItems: 3
++        clock-names:
++          minItems: 3
++          maxItems: 3
++        resets:
++          minItems: 2
++          maxItems: 2
++        reset-names:
++          items:
++            - const: can
++            - const: sys
++      required:
++        - resets
++        - reset-names
++    else:
++      properties:
++        clocks:
++          maxItems: 2
++        clock-names:
++          maxItems: 2
++        resets:
++          maxItems: 1
++        reset-names: false
+ 
+ properties:
+   compatible:
+-    const: bosch,m_can
++    oneOf:
++      - const: bosch,m_can
++      - items:
++          - const: allwinner,sun8i-t153-can
++          - const: bosch,m_can
+ 
+   reg:
+     items:
+@@ -41,17 +77,26 @@ properties:
+     minItems: 1
+ 
+   clocks:
++    minItems: 2
+     items:
+       - description: peripheral clock
+       - description: bus clock
++      - description: MBUS clock
+ 
+   clock-names:
++    minItems: 2
+     items:
+       - const: hclk
+       - const: cclk
++      - const: mbus
+ 
+   resets:
+-    maxItems: 1
++    minItems: 1
++    maxItems: 2
++
++  reset-names:
++    minItems: 1
++    maxItems: 2
+ 
+   bosch,mram-cfg:
+     description: |
+-- 
+2.34.1
+

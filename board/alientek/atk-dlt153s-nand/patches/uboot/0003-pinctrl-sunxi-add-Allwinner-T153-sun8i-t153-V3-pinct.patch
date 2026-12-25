@@ -1,0 +1,213 @@
+From aeacb17843bddf80d73b38d7a342352ae2e9ebc9 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 01:28:41 +0800
+Subject: [PATCH 03/18] pinctrl: sunxi: add Allwinner T153 (sun8i-t153) V3
+ pinctrl and GPIO support
+
+Add support for Allwinner V3-style pinctrl and GPIO register layout
+(0x30/0x80 bank strides and 4-bit drive strength at 0x20) and register
+the Allwinner T153 PIO controller.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ drivers/gpio/Kconfig                  |  8 ++++++
+ drivers/gpio/sunxi_gpio.c             | 17 +++++++++---
+ drivers/pinctrl/sunxi/Kconfig         |  8 ++++++
+ drivers/pinctrl/sunxi/pinctrl-sunxi.c | 39 +++++++++++++++++++++++++++
+ include/sunxi_gpio.h                  | 19 +++++++++----
+ 5 files changed, 82 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/gpio/Kconfig b/drivers/gpio/Kconfig
+index a11f3043..ee470c92 100644
+--- a/drivers/gpio/Kconfig
++++ b/drivers/gpio/Kconfig
+@@ -471,6 +471,14 @@ config SUNXI_NEW_PINCTRL
+ 	  The Allwinner D1 and other new SoCs use a different register map
+ 	  for the GPIO block, which we need to know about in the SPL.
+ 
++config SUNXI_V3_PINCTRL
++	bool
++	depends on SUNXI_GPIO
++	help
++	  The Allwinner T153 and other V3-layout SoCs use a 0x80 initial bank
++	  offset, 0x80 bank stride, 0x20 drive-strength offset, and 0x30 pull
++	  register offset for the GPIO block.
++
+ config XILINX_GPIO
+ 	bool "Xilinx GPIO driver"
+ 	depends on DM_GPIO
+diff --git a/drivers/gpio/sunxi_gpio.c b/drivers/gpio/sunxi_gpio.c
+index 094c45a6..ab517a4e 100644
+--- a/drivers/gpio/sunxi_gpio.c
++++ b/drivers/gpio/sunxi_gpio.c
+@@ -38,11 +38,18 @@
+ 
+ #define GPIO_DAT_REG_OFFSET	0x10
+ 
+-#define GPIO_DRV_REG_OFFSET	0x14
+-
+ /*		Newer SoCs use a slightly different register layout */
+-#ifdef CONFIG_SUNXI_NEW_PINCTRL
++#if defined(CONFIG_SUNXI_V3_PINCTRL)
++/* V3 layout: 4 bits per pin drive strength at 0x20, pull at 0x30 */
++#define GPIO_DRV_REG_OFFSET	0x20
++#define GPIO_DRV_INDEX(pin)	((pin) / 8)
++#define GPIO_DRV_OFFSET(pin)	(((pin) % 8) * 4)
++
++#define GPIO_PULL_REG_OFFSET	0x30
++
++#elif defined(CONFIG_SUNXI_NEW_PINCTRL)
+ /* pin drive strength: 4 bits per pin */
++#define GPIO_DRV_REG_OFFSET	0x14
+ #define GPIO_DRV_INDEX(pin)	((pin) / 8)
+ #define GPIO_DRV_OFFSET(pin)	(((pin) % 8) * 4)
+ 
+@@ -50,6 +57,7 @@
+ 
+ #else /* older generation pin controllers */
+ /* pin drive strength: 2 bits per pin */
++#define GPIO_DRV_REG_OFFSET	0x14
+ #define GPIO_DRV_INDEX(pin)	((pin) / 16)
+ #define GPIO_DRV_OFFSET(pin)	(((pin) % 16) * 2)
+ 
+@@ -64,7 +72,8 @@ static void* BANK_TO_GPIO(int bank)
+ 	void *pio_base;
+ 
+ 	if (bank < SUNXI_GPIO_L) {
+-		pio_base = (void *)(uintptr_t)SUNXI_PIO_BASE;
++		pio_base = (void *)(uintptr_t)SUNXI_PIO_BASE +
++			   SUNXI_PINCTRL_BANK_OFFSET;
+ 	} else {
+ 		pio_base = (void *)(uintptr_t)SUNXI_R_PIO_BASE;
+ 		bank -= SUNXI_GPIO_L;
+diff --git a/drivers/pinctrl/sunxi/Kconfig b/drivers/pinctrl/sunxi/Kconfig
+index 54314992..07ee23e3 100644
+--- a/drivers/pinctrl/sunxi/Kconfig
++++ b/drivers/pinctrl/sunxi/Kconfig
+@@ -74,6 +74,14 @@ config PINCTRL_SUN8I_H3_R
+ 	default MACH_SUN8I_H3 || MACH_SUN50I_H5
+ 	select PINCTRL_SUNXI
+ 
++config PINCTRL_SUN8I_T153
++	bool "Support for the Allwinner T153 PIO"
++	default MACH_SUN8I_T153
++	select PINCTRL_SUNXI
++	help
++	  Enable pin controller and GPIO support for the Allwinner T153
++	  (sun8i-t153) SoC using the V3 register layout.
++
+ config PINCTRL_SUN8I_V3S
+ 	bool "Support for the Allwinner V3s PIO"
+ 	default MACH_SUN8I_V3S
+diff --git a/drivers/pinctrl/sunxi/pinctrl-sunxi.c b/drivers/pinctrl/sunxi/pinctrl-sunxi.c
+index ab4e88c9..fc933c8c 100644
+--- a/drivers/pinctrl/sunxi/pinctrl-sunxi.c
++++ b/drivers/pinctrl/sunxi/pinctrl-sunxi.c
+@@ -33,6 +33,7 @@ struct sunxi_pinctrl_desc {
+ 	u8					num_functions;
+ 	u8					first_bank;
+ 	u8					num_banks;
++	u16					bank_offset;
+ };
+ 
+ struct sunxi_pinctrl_plat {
+@@ -196,6 +197,9 @@ static int sunxi_pinctrl_bind(struct udevice *dev)
+ 	dev_set_priv(dev, desc);
+ 
+ 	plat->base = dev_read_addr_ptr(dev);
++	if (!plat->base)
++		return -EINVAL;
++	plat->base += desc->bank_offset;
+ 
+ 	ret = device_bind_driver_to_node(dev, "gpio_sunxi", dev->name,
+ 					 dev_ofnode(dev), &gpio_dev);
+@@ -849,6 +853,35 @@ static const struct sunxi_pinctrl_desc __maybe_unused sun55i_a523_r_pinctrl_desc
+ 	.num_banks	= 2,
+ };
+ 
++static const struct sunxi_pinctrl_function sun8i_t153_pinctrl_functions[] = {
++	{ "can0",	3 },	/* PJ12-PJ13 */
++	{ "can1",	3 },	/* PJ14-PJ15 */
++	{ "gpio_in",	0 },
++	{ "gpio_out",	1 },
++	{ "rgmii0",	4 },	/* PA4-PA19 */
++	{ "rgmii1",	5 },	/* PG0-PG15 */
++	{ "sdc0",	2 },	/* PF0-PF5 */
++	{ "sdc1",	2 },	/* PG0-PG5 */
++	{ "sdc2",	2 },	/* PC0-PC11 */
++	{ "spi0",	3 },	/* PC0-PC5 */
++	{ "twi0",	8 },	/* PB6-PB7 */
++	{ "twi1",	2 },	/* PB4-PB5 */
++	{ "twi2",	5 },	/* PB2-PB3 */
++	{ "twi4",	5 },	/* PD22-PD23 */
++	{ "uart0",	2 },	/* PB9-PB10 */
++	{ "uart2",	2 },	/* PB0-PB1 */
++	{ "uart5",	3 },	/* PE5-PE6 */
++	{ "uart7",	7 },	/* PJ4-PJ5 */
++};
++
++static const struct sunxi_pinctrl_desc __maybe_unused sun8i_t153_pinctrl_desc = {
++	.functions	= sun8i_t153_pinctrl_functions,
++	.num_functions	= ARRAY_SIZE(sun8i_t153_pinctrl_functions),
++	.first_bank	= SUNXI_GPIO_A,
++	.num_banks	= 11,
++	.bank_offset	= 0x80,
++};
++
+ static const struct udevice_id sunxi_pinctrl_ids[] = {
+ #ifdef CONFIG_PINCTRL_SUNIV_F1C100S
+ 	{
+@@ -936,6 +969,12 @@ static const struct udevice_id sunxi_pinctrl_ids[] = {
+ 		.data = (ulong)&sun8i_h3_r_pinctrl_desc,
+ 	},
+ #endif
++#ifdef CONFIG_PINCTRL_SUN8I_T153
++	{
++		.compatible = "allwinner,sun8i-t153-pinctrl",
++		.data = (ulong)&sun8i_t153_pinctrl_desc,
++	},
++#endif
+ #ifdef CONFIG_PINCTRL_SUN7I_A20
+ 	{
+ 		.compatible = "allwinner,sun8i-r40-pinctrl",
+diff --git a/include/sunxi_gpio.h b/include/sunxi_gpio.h
+index 12b54c8d..856ff5c4 100644
+--- a/include/sunxi_gpio.h
++++ b/include/sunxi_gpio.h
+@@ -19,6 +19,9 @@
+ #elif defined(CONFIG_SUN50I_GEN_H6)
+ #define SUNXI_PIO_BASE		0x0300b000
+ #define SUNXI_R_PIO_BASE	0x07022000
++#elif defined(CONFIG_MACH_SUN8I_T153)
++#define SUNXI_PIO_BASE		0x03604000
++#define SUNXI_R_PIO_BASE	0x07096500
+ #elif defined(CONFIG_SUNXI_GEN_NCAT2)
+ #define SUNXI_PIO_BASE		0x02000000
+ #define SUNXI_R_PIO_BASE	0x07022000
+@@ -169,12 +172,18 @@ enum sunxi_gpio_number {
+ 
+ #define SUN9I_GPN_R_RSB		3
+ 
+-#ifdef CONFIG_SUNXI_NEW_PINCTRL
+-	#define SUNXI_PINCTRL_BANK_SIZE	0x30
+-	#define SUNXI_GPIO_DISABLE	0xf
++#if defined(CONFIG_SUNXI_V3_PINCTRL)
++	#define SUNXI_PINCTRL_BANK_OFFSET	0x80
++	#define SUNXI_PINCTRL_BANK_SIZE		0x80
++	#define SUNXI_GPIO_DISABLE		0xf
++#elif defined(CONFIG_SUNXI_NEW_PINCTRL)
++	#define SUNXI_PINCTRL_BANK_OFFSET	0x0
++	#define SUNXI_PINCTRL_BANK_SIZE		0x30
++	#define SUNXI_GPIO_DISABLE		0xf
+ #else
+-	#define SUNXI_PINCTRL_BANK_SIZE	0x24
+-	#define SUNXI_GPIO_DISABLE	0x7
++	#define SUNXI_PINCTRL_BANK_OFFSET	0x0
++	#define SUNXI_PINCTRL_BANK_SIZE		0x24
++	#define SUNXI_GPIO_DISABLE		0x7
+ #endif
+ 
+ /* GPIO pin pull-up/down config */
+-- 
+2.34.1
+

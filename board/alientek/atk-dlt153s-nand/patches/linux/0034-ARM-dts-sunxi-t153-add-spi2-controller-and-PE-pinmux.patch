@@ -1,0 +1,57 @@
+From 7f9a454ad040013ff426b37ea29dd60b02fd4a55 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 22:20:28 +0800
+Subject: [PATCH 34/35] ARM: dts: sunxi: t153: add spi2 controller and PE
+ pinmux
+
+Add the SPI2 controller node (0x04027000, GIC SPI 18, DMA 24) and PE1-PE4 pinmux group on Allwinner T153, left disabled by default.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/sun8i-t153.dtsi | 23 +++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+index 012c9dde0..a1f368062 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+@@ -581,6 +581,12 @@ spi0_pins: spi0-pins {
+ 				drive-strength = <20>;
+ 			};
+ 
++			spi2_pe_pins: spi2-pe-pins {
++				pins = "PE1", "PE2", "PE3", "PE4";
++				function = "spi2";
++				drive-strength = <20>;
++			};
++
+ 			uart0_pb_pins: uart0-pb-pins {
+ 				pins = "PB9", "PB10";
+ 				function = "uart0";
+@@ -679,6 +685,23 @@ spi0: spi@4025000 {
+ 			status = "disabled";
+ 		};
+ 
++		spi2: spi@4027000 {
++			compatible = "allwinner,sun8i-t153-spi",
++				     "allwinner,sun50i-r329-spi";
++			reg = <0x04027000 0x1000>;
++			interrupts = <GIC_SPI 18 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_SPI2_AHB>, <&ccu CLK_SPI2>;
++			clock-names = "ahb", "mod";
++			resets = <&ccu RST_BUS_SPI2>;
++			dmas = <&dma 24>, <&dma 24>;
++			dma-names = "rx", "tx";
++			pinctrl-names = "default";
++			pinctrl-0 = <&spi2_pe_pins>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		usbphy: phy@4100000 {
+ 			compatible = "allwinner,sun8i-t153-usb-phy";
+ 			reg = <0x04100000 0x100>,
+-- 
+2.34.1
+
