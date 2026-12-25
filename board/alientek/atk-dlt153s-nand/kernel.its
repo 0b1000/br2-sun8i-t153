@@ -42,6 +42,28 @@
 				algo = "sha256";
 			};
 		};
+
+		dtbo-esp-hosted-spi {
+			description = "ESP-Hosted SPI2 Overlay";
+			data = /incbin/("sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtbo");
+			type = "flat_dt";
+			arch = "arm";
+			compression = "none";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+
+		dtbo-rgb-7-600p {
+			description = "Alientek 7-inch 1024x600 RGB LCD Overlay";
+			data = /incbin/("sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtbo");
+			type = "flat_dt";
+			arch = "arm";
+			compression = "none";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
 	};
 
 	configurations {
