@@ -84,5 +84,19 @@
 				algo = "sha256";
 			};
 		};
+		conf-esp-hosted-spi {
+			description = "Overlay: ESP-Hosted SPI2";
+			fdt = "dtbo-esp-hosted-spi";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+		conf-rgb-7-600p {
+			description = "Overlay: Alientek 7-inch 1024x600 RGB LCD";
+			fdt = "dtbo-rgb-7-600p";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
 	};
 };
