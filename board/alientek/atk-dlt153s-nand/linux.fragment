@@ -6,7 +6,7 @@
 #   RTC_DRV_SUN6I, MTD_OF_PARTS, UBIFS_FS_{LZO,ZLIB}, GPIO_CDEV) are omitted.
 # - This fragment holds Buildroot-specific built-in (=y) policy and rootfs
 #   dependencies; Armbian keeps its own =m policy in
-#   armbian-build-26.5/config/sources/families/sun8i-t153.conf.
+#   <armbian-build>/config/sources/families/sun8i-t153.conf.
 # - Entries that currently overlap sunxi_defconfig are kept intentionally as
 #   a policy lock so upstream sunxi_defconfig changes cannot turn them into =m.
 
