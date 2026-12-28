@@ -1,0 +1,57 @@
+From e35a5c8b5fcb92923120272d65e21cc6060a4088 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 01:30:29 +0800
+Subject: [PATCH 22/28] ARM: dts: sunxi: t153: add thermal-zones for CPU and
+ DDR
+
+Mirror the cpu-thermal and ddr-thermal thermal-zones addition from
+linux-7.3 to keep dts/upstream/src/arm/allwinner/sun8i-t153.dtsi in
+sync.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../src/arm/allwinner/sun8i-t153.dtsi         | 30 +++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+index e132a352..c86b1f75 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+@@ -1022,4 +1022,34 @@
+ 			#interrupt-cells = <3>;
+ 		};
+ 	};
++
++	thermal-zones {
++		cpu-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <1000>;
++			thermal-sensors = <&ths 0>;
++
++			trips {
++				cpu_crit: cpu-crit {
++					temperature = <120000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++		};
++
++		ddr-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <1000>;
++			thermal-sensors = <&ths 1>;
++
++			trips {
++				ddr_crit: ddr-crit {
++					temperature = <110000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++		};
++	};
+ };
+-- 
+2.34.1
+

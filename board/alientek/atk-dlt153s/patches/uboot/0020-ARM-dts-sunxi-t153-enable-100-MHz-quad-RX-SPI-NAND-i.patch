@@ -1,0 +1,35 @@
+From f61a6a5f635634f60939d8aefd678346bd84886a Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 23:59:42 +0800
+Subject: [PATCH 20/28] ARM: dts: sunxi: t153: enable 100 MHz quad RX SPI-NAND
+ in U-Boot
+
+Drop the U-Boot DTS overrides capping SPI-NAND at 50 MHz and stripping
+spi-rx-bus-width so flash@0 inherits 100 MHz and 4-bit RX (0x6B) from
+the base DT while keeping spi-tx-bus-width deleted for 1-bit TX (0x02).
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi b/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+index 96db2a41..d30c27d0 100644
+--- a/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
++++ b/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+@@ -32,11 +32,9 @@
+ 	bootph-all;
+ };
+ 
+-/* U-Boot's spi-sunxi driver only supports 1-bit SPI mode */
++/* U-Boot's spi-sunxi driver supports 4-bit RX but only 1-bit TX */
+ &spi0 {
+ 	flash@0 {
+-		spi-max-frequency = <50000000>;
+-		/delete-property/ spi-rx-bus-width;
+ 		/delete-property/ spi-tx-bus-width;
+ 	};
+ };
+-- 
+2.34.1
+

@@ -1,0 +1,139 @@
+From 32a58bf4484a22dbb6f49b9d766379d0b4257ac0 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:55:22 +0800
+Subject: [PATCH 56/60] dt-bindings: crypto: allwinner,sun8i-ce: add T153
+ compatible
+
+Add the allwinner,sun8i-t153-crypto compatible for the Allwinner T153
+Crypto Engine. Unlike D1 and H616, its fourth clock is a second system
+bus gate (sys) rather than an RC oscillator TRNG clock.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../bindings/crypto/allwinner,sun8i-ce.yaml   | 91 ++++++++++++-------
+ 1 file changed, 58 insertions(+), 33 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/crypto/allwinner,sun8i-ce.yaml b/Documentation/devicetree/bindings/crypto/allwinner,sun8i-ce.yaml
+index da47b601c..392897f53 100644
+--- a/Documentation/devicetree/bindings/crypto/allwinner,sun8i-ce.yaml
++++ b/Documentation/devicetree/bindings/crypto/allwinner,sun8i-ce.yaml
+@@ -14,6 +14,7 @@ properties:
+     enum:
+       - allwinner,sun8i-h3-crypto
+       - allwinner,sun8i-r40-crypto
++      - allwinner,sun8i-t153-crypto
+       - allwinner,sun20i-d1-crypto
+       - allwinner,sun50i-a64-crypto
+       - allwinner,sun50i-h5-crypto
+@@ -31,7 +32,8 @@ properties:
+       - description: Bus clock
+       - description: Module clock
+       - description: MBus clock
+-      - description: TRNG clock (RC oscillator)
++      - description: TRNG clock (RC oscillator) or CE system bus clock
++      - description: MBus software configuration gate clock
+     minItems: 2
+ 
+   clock-names:
+@@ -39,43 +41,66 @@ properties:
+       - const: bus
+       - const: mod
+       - const: ram
+-      - const: trng
++      - enum: [ trng, sys ]
++      - const: mbus-en
+     minItems: 2
+ 
+   resets:
+     maxItems: 1
+ 
+-if:
+-  properties:
+-    compatible:
+-      enum:
+-        - allwinner,sun20i-d1-crypto
+-        - allwinner,sun50i-h616-crypto
+-then:
+-  properties:
+-    clocks:
+-      minItems: 4
+-    clock-names:
+-      minItems: 4
+-else:
+-  if:
+-    properties:
+-      compatible:
+-        const: allwinner,sun50i-h6-crypto
+-  then:
+-    properties:
+-      clocks:
+-        minItems: 3
+-        maxItems: 3
+-      clock-names:
+-        minItems: 3
+-        maxItems: 3
+-  else:
+-    properties:
+-      clocks:
+-        maxItems: 2
+-      clock-names:
+-        maxItems: 2
++allOf:
++  - if:
++      properties:
++        compatible:
++          const: allwinner,sun8i-t153-crypto
++    then:
++      properties:
++        clocks:
++          minItems: 5
++        clock-names:
++          items:
++            - const: bus
++            - const: mod
++            - const: ram
++            - const: sys
++            - const: mbus-en
++    else:
++      if:
++        properties:
++          compatible:
++            enum:
++              - allwinner,sun20i-d1-crypto
++              - allwinner,sun50i-h616-crypto
++      then:
++        properties:
++          clocks:
++            minItems: 4
++            maxItems: 4
++          clock-names:
++            items:
++              - const: bus
++              - const: mod
++              - const: ram
++              - const: trng
++      else:
++        if:
++          properties:
++            compatible:
++              const: allwinner,sun50i-h6-crypto
++        then:
++          properties:
++            clocks:
++              minItems: 3
++              maxItems: 3
++            clock-names:
++              minItems: 3
++              maxItems: 3
++        else:
++          properties:
++            clocks:
++              maxItems: 2
++            clock-names:
++              maxItems: 2
+ 
+ required:
+   - compatible
+-- 
+2.34.1
+

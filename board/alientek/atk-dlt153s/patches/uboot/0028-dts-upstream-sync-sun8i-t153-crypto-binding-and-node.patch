@@ -1,0 +1,161 @@
+From 1de6bac574fd73179af13e62369478a41cfc3558 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:55:22 +0800
+Subject: [PATCH 28/28] dts: upstream: sync sun8i-t153 crypto binding and node
+
+- Mirror allwinner,sun8i-ce.yaml and sun8i-t153.dtsi from linux-7.3.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../Bindings/crypto/allwinner,sun8i-ce.yaml   | 91 ++++++++++++-------
+ .../src/arm/allwinner/sun8i-t153.dtsi         | 13 +++
+ 2 files changed, 71 insertions(+), 33 deletions(-)
+
+diff --git a/dts/upstream/Bindings/crypto/allwinner,sun8i-ce.yaml b/dts/upstream/Bindings/crypto/allwinner,sun8i-ce.yaml
+index da47b601..392897f5 100644
+--- a/dts/upstream/Bindings/crypto/allwinner,sun8i-ce.yaml
++++ b/dts/upstream/Bindings/crypto/allwinner,sun8i-ce.yaml
+@@ -14,6 +14,7 @@ properties:
+     enum:
+       - allwinner,sun8i-h3-crypto
+       - allwinner,sun8i-r40-crypto
++      - allwinner,sun8i-t153-crypto
+       - allwinner,sun20i-d1-crypto
+       - allwinner,sun50i-a64-crypto
+       - allwinner,sun50i-h5-crypto
+@@ -31,7 +32,8 @@ properties:
+       - description: Bus clock
+       - description: Module clock
+       - description: MBus clock
+-      - description: TRNG clock (RC oscillator)
++      - description: TRNG clock (RC oscillator) or CE system bus clock
++      - description: MBus software configuration gate clock
+     minItems: 2
+ 
+   clock-names:
+@@ -39,43 +41,66 @@ properties:
+       - const: bus
+       - const: mod
+       - const: ram
+-      - const: trng
++      - enum: [ trng, sys ]
++      - const: mbus-en
+     minItems: 2
+ 
+   resets:
+     maxItems: 1
+ 
+-if:
+-  properties:
+-    compatible:
+-      enum:
+-        - allwinner,sun20i-d1-crypto
+-        - allwinner,sun50i-h616-crypto
+-then:
+-  properties:
+-    clocks:
+-      minItems: 4
+-    clock-names:
+-      minItems: 4
+-else:
+-  if:
+-    properties:
+-      compatible:
+-        const: allwinner,sun50i-h6-crypto
+-  then:
+-    properties:
+-      clocks:
+-        minItems: 3
+-        maxItems: 3
+-      clock-names:
+-        minItems: 3
+-        maxItems: 3
+-  else:
+-    properties:
+-      clocks:
+-        maxItems: 2
+-      clock-names:
+-        maxItems: 2
++allOf:
++  - if:
++      properties:
++        compatible:
++          const: allwinner,sun8i-t153-crypto
++    then:
++      properties:
++        clocks:
++          minItems: 5
++        clock-names:
++          items:
++            - const: bus
++            - const: mod
++            - const: ram
++            - const: sys
++            - const: mbus-en
++    else:
++      if:
++        properties:
++          compatible:
++            enum:
++              - allwinner,sun20i-d1-crypto
++              - allwinner,sun50i-h616-crypto
++      then:
++        properties:
++          clocks:
++            minItems: 4
++            maxItems: 4
++          clock-names:
++            items:
++              - const: bus
++              - const: mod
++              - const: ram
++              - const: trng
++      else:
++        if:
++          properties:
++            compatible:
++              const: allwinner,sun50i-h6-crypto
++        then:
++          properties:
++            clocks:
++              minItems: 3
++              maxItems: 3
++            clock-names:
++              minItems: 3
++              maxItems: 3
++        else:
++          properties:
++            clocks:
++              maxItems: 2
++            clock-names:
++              maxItems: 2
+ 
+ required:
+   - compatible
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+index 53b1cceb..e7b387d2 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+@@ -395,6 +395,19 @@
+ 			};
+ 		};
+ 
++		crypto: crypto@3040000 {
++			compatible = "allwinner,sun8i-t153-crypto";
++			reg = <0x03040000 0x800>;
++			interrupts = <GIC_SPI 52 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_CE_SYS_IP_AHB>,
++				 <&ccu CLK_CE_SYS>,
++				 <&ccu CLK_MBUS_BUS_CE_SYS>,
++				 <&ccu CLK_BUS_CE_SYS>,
++				 <&ccu CLK_MBUS_BUS_CE_SYS_SW_CFG>;
++			clock-names = "bus", "mod", "ram", "sys", "mbus-en";
++			resets = <&ccu RST_BUS_CE_SYS>;
++		};
++
+ 		gic: interrupt-controller@3401000 {
+ 			compatible = "arm,gic-400";
+ 			reg = <0x03401000 0x1000>,
+-- 
+2.34.1
+

@@ -1,0 +1,54 @@
+From 1008b7585aca9c2627cdb4861bd4d0ae5f0a6267 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 23:10:41 +0800
+Subject: [PATCH 18/28] ARM: dts: sunxi: t153: split spi0 pinmux groups
+
+Mirror the Linux sun8i-t153.dtsi spi0 pinmux split into clock, control
+(CS/WP/HOLD), and data groups so PC0 uses 40 mA drive strength and
+PC1/PC4/PC5 enable internal pull-ups.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../src/arm/allwinner/sun8i-t153.dtsi         | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+index a1f36806..e132a352 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+@@ -575,8 +575,21 @@
+ 				drive-strength = <20>;
+ 			};
+ 
+-			spi0_pins: spi0-pins {
+-				pins = "PC0", "PC1", "PC2", "PC3", "PC4", "PC5";
++			spi0_clk_pin: spi0-clk-pin {
++				pins = "PC0";
++				function = "spi0";
++				drive-strength = <40>;
++			};
++
++			spi0_cs_wp_hold_pins: spi0-cs-wp-hold-pins {
++				pins = "PC1", "PC4", "PC5";
++				function = "spi0";
++				drive-strength = <20>;
++				bias-pull-up;
++			};
++
++			spi0_data_pins: spi0-data-pins {
++				pins = "PC2", "PC3";
+ 				function = "spi0";
+ 				drive-strength = <20>;
+ 			};
+@@ -679,7 +692,7 @@
+ 			dmas = <&dma 22>, <&dma 22>;
+ 			dma-names = "rx", "tx";
+ 			pinctrl-names = "default";
+-			pinctrl-0 = <&spi0_pins>;
++			pinctrl-0 = <&spi0_clk_pin &spi0_cs_wp_hold_pins &spi0_data_pins>;
+ 			#address-cells = <1>;
+ 			#size-cells = <0>;
+ 			status = "disabled";
+-- 
+2.34.1
+

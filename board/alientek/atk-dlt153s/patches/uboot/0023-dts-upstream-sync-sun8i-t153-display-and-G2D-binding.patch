@@ -1,0 +1,701 @@
+From 7cae436cd7d28209fde515c34c35b60fa232ef6e Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 03:40:10 +0800
+Subject: [PATCH 23/28] dts: upstream: sync sun8i-t153 display and G2D
+ bindings/DTS
+
+Mirror the Linux 7.3 sun8i-t153 display (DSI0, combo PHY, CMA, tcon-top,
+RGB/LVDS overlays) and G2D devicetree and binding updates verbatim.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../media/allwinner,sun8i-t153-g2d.yaml       |  73 +++++++++++++
+ .../allwinner,sun8i-t153-dsi-combophy.yaml    |  70 ++++++++++++
+ .../clock/sun8i-t153-dsi-combophy.h           |  14 +++
+ .../sun8i-t153-atk-dlt153s-nand-lvds.dtso     | 100 ++++++++++++++++++
+ ...i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso |  95 +++++++++++++++++
+ ...8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso |  95 +++++++++++++++++
+ ...un8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso |   3 +-
+ .../allwinner/sun8i-t153-atk-dlt153s-nand.dts |  13 +++
+ .../src/arm/allwinner/sun8i-t153.dtsi         |  82 +++++++++++++-
+ 9 files changed, 542 insertions(+), 3 deletions(-)
+ create mode 100644 dts/upstream/Bindings/media/allwinner,sun8i-t153-g2d.yaml
+ create mode 100644 dts/upstream/Bindings/phy/allwinner,sun8i-t153-dsi-combophy.yaml
+ create mode 100644 dts/upstream/include/dt-bindings/clock/sun8i-t153-dsi-combophy.h
+ create mode 100644 dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+ create mode 100644 dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+ create mode 100644 dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+
+diff --git a/dts/upstream/Bindings/media/allwinner,sun8i-t153-g2d.yaml b/dts/upstream/Bindings/media/allwinner,sun8i-t153-g2d.yaml
+new file mode 100644
+index 00000000..5c7e56fd
+--- /dev/null
++++ b/dts/upstream/Bindings/media/allwinner,sun8i-t153-g2d.yaml
+@@ -0,0 +1,73 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/media/allwinner,sun8i-t153-g2d.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Allwinner T153 2D Graphics Accelerator (G2D)
++
++maintainers:
++  - Chen-Yu Tsai <wens@csie.org>
++  - Maxime Ripard <mripard@kernel.org>
++
++description: |
++  The Allwinner T153 (sun8i-t153) SoC integrates a G2D 2D graphics
++  accelerator supporting rotation, flipping, scaling, color-space
++  conversion, and blending via a register command queue (RCQ).
++
++properties:
++  compatible:
++    const: allwinner,sun8i-t153-g2d
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  clocks:
++    items:
++      - description: Bus interface clock
++      - description: Module clock
++
++  clock-names:
++    items:
++      - const: bus
++      - const: mod
++
++  resets:
++    items:
++      - description: G2D module reset
++      - description: Shared video output subsystem reset
++
++  reset-names:
++    items:
++      - const: g2d
++      - const: vo
++
++required:
++  - compatible
++  - reg
++  - interrupts
++  - clocks
++  - clock-names
++  - resets
++  - reset-names
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/clock/sun8i-t153-ccu.h>
++    #include <dt-bindings/interrupt-controller/arm-gic.h>
++    #include <dt-bindings/reset/sun8i-t153-ccu.h>
++
++    g2d@5440000 {
++        compatible = "allwinner,sun8i-t153-g2d";
++        reg = <0x05440000 0x30000>;
++        interrupts = <GIC_SPI 143 IRQ_TYPE_LEVEL_HIGH>;
++        clocks = <&ccu CLK_BUS_G2D_AHB>, <&ccu CLK_G2D>;
++        clock-names = "bus", "mod";
++        resets = <&ccu RST_BUS_G2D>, <&ccu RST_BUS_VIDEO_OUT0>;
++        reset-names = "g2d", "vo";
++    };
+diff --git a/dts/upstream/Bindings/phy/allwinner,sun8i-t153-dsi-combophy.yaml b/dts/upstream/Bindings/phy/allwinner,sun8i-t153-dsi-combophy.yaml
+new file mode 100644
+index 00000000..19e1755c
+--- /dev/null
++++ b/dts/upstream/Bindings/phy/allwinner,sun8i-t153-dsi-combophy.yaml
+@@ -0,0 +1,70 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/phy/allwinner,sun8i-t153-dsi-combophy.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Allwinner T153 MIPI DSI / LVDS Combo PHY and DISPLL
++
++maintainers:
++  - Chen-Yu Tsai <wens@csie.org>
++  - Maxime Ripard <mripard@kernel.org>
++
++description: |
++  The Allwinner T153 DSI combo PHY provides a shared analog transceiver
++  supporting 4-lane MIPI D-PHY (TX) and LVDS display output modes, together
++  with the integrated DISPLL clock generator supplying HS, LS, and LVDS/RGB
++  pixel clocks.
++
++properties:
++  compatible:
++    const: allwinner,sun8i-t153-dsi-combophy
++
++  reg:
++    maxItems: 1
++
++  clocks:
++    items:
++      - description: Bus clock
++      - description: 24 MHz oscillator reference clock for DISPLL
++
++  clock-names:
++    items:
++      - const: bus
++      - const: hosc
++
++  resets:
++    maxItems: 1
++    description: Shared reset line for the MIPI DSI controller and combo PHY
++
++  "#phy-cells":
++    const: 0
++
++  "#clock-cells":
++    const: 1
++
++required:
++  - compatible
++  - reg
++  - clocks
++  - clock-names
++  - resets
++  - "#phy-cells"
++  - "#clock-cells"
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/clock/sun8i-t153-ccu.h>
++    #include <dt-bindings/reset/sun8i-t153-ccu.h>
++
++    phy@5507000 {
++        compatible = "allwinner,sun8i-t153-dsi-combophy";
++        reg = <0x05507000 0x1000>;
++        clocks = <&ccu CLK_BUS_MIPI_DSI0_AHB>, <&osc24M>;
++        clock-names = "bus", "hosc";
++        resets = <&ccu RST_BUS_MIPI_DSI0>;
++        #phy-cells = <0>;
++        #clock-cells = <1>;
++    };
+diff --git a/dts/upstream/include/dt-bindings/clock/sun8i-t153-dsi-combophy.h b/dts/upstream/include/dt-bindings/clock/sun8i-t153-dsi-combophy.h
+new file mode 100644
+index 00000000..57f3f8f7
+--- /dev/null
++++ b/dts/upstream/include/dt-bindings/clock/sun8i-t153-dsi-combophy.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: (GPL-2.0-only OR MIT) */
++/*
++ * Copyright (C) 2026 Allwinner Technology Co., Ltd.
++ */
++
++#ifndef _DT_BINDINGS_CLK_SUN8I_T153_DSI_COMBOPHY_H_
++#define _DT_BINDINGS_CLK_SUN8I_T153_DSI_COMBOPHY_H_
++
++#define SUN8I_T153_DISPLL		0
++#define SUN8I_T153_DISPLL_DSI_LS	1
++#define SUN8I_T153_DISPLL_DSI_HS	2
++#define SUN8I_T153_DISPLL_LVDS_RGB	3
++
++#endif /* _DT_BINDINGS_CLK_SUN8I_T153_DSI_COMBOPHY_H_ */
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+new file mode 100644
+index 00000000..86d96cd0
+--- /dev/null
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 10.1-inch 1280x800 LVDS LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-lvds-10p1-800p", "panel-lvds";
++		data-mapping = "vesa-24";
++		width-mm = <217>;
++		height-mm = <136>;
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <59000000>;
++			hactive = <1280>;
++			vactive = <800>;
++			hback-porch = <90>;
++			hfront-porch = <60>;
++			vback-porch = <13>;
++			vfront-porch = <7>;
++			hsync-len = <10>;
++			vsync-len = <3>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_lvds>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&dsi0_phy {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lvds0_pins>;
++	phys = <&dsi0_phy>;
++	phy-names = "lvds";
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_lvds: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+new file mode 100644
+index 00000000..67ff8492
+--- /dev/null
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 10.1-inch 1280x800 RGB LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-rgb-10p1-800p", "panel-dpi";
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <71100000>;
++			hactive = <1280>;
++			vactive = <800>;
++			hfront-porch = <70>;
++			hback-porch = <80>;
++			hsync-len = <10>;
++			vback-porch = <10>;
++			vfront-porch = <10>;
++			vsync-len = <3>;
++			hsync-active = <0>;
++			vsync-active = <0>;
++			de-active = <0>;
++			pixelclk-active = <1>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_rgb>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb888_pk_pins>;
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+new file mode 100644
+index 00000000..c567dd7b
+--- /dev/null
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 4.3-inch 800x480 RGB LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-rgb-4p3-480p", "panel-dpi";
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <33000000>;
++			hactive = <800>;
++			vactive = <480>;
++			hfront-porch = <40>;
++			hback-porch = <88>;
++			hsync-len = <48>;
++			vback-porch = <32>;
++			vfront-porch = <13>;
++			vsync-len = <3>;
++			hsync-active = <0>;
++			vsync-active = <0>;
++			de-active = <0>;
++			pixelclk-active = <0>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_rgb>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb888_pk_pins>;
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+index e0f18e05..6c9e538e 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+@@ -88,7 +88,8 @@
+ };
+ 
+ &tcon_lcd0_out {
+-	tcon_lcd0_out_rgb: endpoint {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
+ 		remote-endpoint = <&panel_in>;
+ 	};
+ };
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+index f7b1c1da..28778b29 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+@@ -84,6 +84,15 @@
+ 			reg = <0x42144000 0x2bc000>;
+ 			no-map;
+ 		};
++
++		linux,cma {
++			compatible = "shared-dma-pool";
++			reusable;
++			size = <0x04000000>;
++			alignment = <0x00200000>;
++			alloc-ranges = <0x48000000 0x10000000>;
++			linux,cma-default;
++		};
+ 	};
+ 
+ 	sound {
+@@ -118,6 +127,10 @@
+ 	status = "okay";
+ };
+ 
++&dsi0 {
++	vcc-dsi-supply = <&reg_vcc3v3>;
++};
++
+ &e907_rproc {
+ 	memory-region = <&e907_vdev0buffer>, <&e907_vdev0vring0>,
+ 			<&e907_vdev0vring1>, <&e907_dram>;
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+index c86b1f75..53b1cceb 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+@@ -6,6 +6,7 @@
+ #include <dt-bindings/clock/sun6i-rtc.h>
+ #include <dt-bindings/clock/sun8i-t153-ccu.h>
+ #include <dt-bindings/clock/sun8i-t153-r-ccu.h>
++#include <dt-bindings/clock/sun8i-tcon-top.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/reset/sun8i-t153-ccu.h>
+ #include <dt-bindings/reset/sun8i-t153-r-ccu.h>
+@@ -436,6 +437,13 @@
+ 				drive-strength = <20>;
+ 			};
+ 
++			dsi0_4lane_pins: dsi0-4lane-pins {
++				pins = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5",
++				       "PD6", "PD7", "PD8", "PD9";
++				function = "dsi";
++				drive-strength = <30>;
++			};
++
+ 			gmac0_rgmii_pins: gmac0-rgmii-pins {
+ 				pins = "PA4", "PA5", "PA6", "PA7", "PA8", "PA9",
+ 				       "PA10", "PA11", "PA12", "PA13", "PA14",
+@@ -535,6 +543,13 @@
+ 				drive-strength = <30>;
+ 			};
+ 
++			lvds1_pins: lvds1-pins {
++				pins = "PD10", "PD11", "PD12", "PD13", "PD14",
++				       "PD15", "PD16", "PD17", "PD18", "PD19";
++				function = "lvds1";
++				drive-strength = <30>;
++			};
++
+ 			mmc0_pins: mmc0-pins {
+ 				pins = "PF0", "PF1", "PF2", "PF3", "PF4", "PF5";
+ 				function = "sdc0";
+@@ -918,6 +933,19 @@
+ 			};
+ 		};
+ 
++		g2d: g2d@5440000 {
++			compatible = "allwinner,sun8i-t153-g2d";
++			reg = <0x05440000 0x30000>;
++			interrupts = <GIC_SPI 143 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_G2D_AHB>, <&ccu CLK_G2D>;
++			clock-names = "bus", "mod";
++			resets = <&ccu RST_BUS_G2D>, <&ccu RST_BUS_VIDEO_OUT0>;
++			reset-names = "g2d", "vo";
++			assigned-clocks = <&ccu CLK_G2D>;
++			assigned-clock-parents = <&ccu CLK_PLL_PERI0_600M>;
++			assigned-clock-rates = <300000000>;
++		};
++
+ 		tcon_top: tcon-top@5500000 {
+ 			compatible = "allwinner,sun8i-t153-tcon-top";
+ 			reg = <0x05500000 0x1000>;
+@@ -925,7 +953,9 @@
+ 				 <&ccu CLK_TCON_LCD0>;
+ 			clock-names = "bus", "dsi";
+ 			clock-output-names = "tcon-top-dsi";
+-			resets = <&ccu RST_BUS_VIDEO_OUT0>;
++			resets = <&ccu RST_BUS_VIDEO_OUT0>,
++				 <&ccu RST_BUS_VO0_REG>;
++			reset-names = "bus", "reg";
+ 			#clock-cells = <1>;
+ 			status = "disabled";
+ 
+@@ -942,9 +972,12 @@
+ 				};
+ 
+ 				tcon_top_mixer0_out: port@1 {
++					#address-cells = <1>;
++					#size-cells = <0>;
+ 					reg = <1>;
+ 
+-					tcon_top_mixer0_out_tcon_lcd0: endpoint {
++					tcon_top_mixer0_out_tcon_lcd0: endpoint@0 {
++						reg = <0>;
+ 						remote-endpoint = <&tcon_lcd0_in_tcon_top_mixer0>;
+ 					};
+ 				};
+@@ -978,11 +1011,56 @@
+ 				};
+ 
+ 				tcon_lcd0_out: port@1 {
++					#address-cells = <1>;
++					#size-cells = <0>;
+ 					reg = <1>;
++
++					tcon_lcd0_out_dsi0: endpoint@1 {
++						reg = <1>;
++						remote-endpoint = <&dsi0_in_tcon_lcd0>;
++					};
++				};
++			};
++		};
++
++		dsi0: dsi@5506000 {
++			compatible = "allwinner,sun8i-t153-mipi-dsi";
++			reg = <0x05506000 0x1000>;
++			interrupts = <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_MIPI_DSI0_AHB>,
++				 <&ccu CLK_MIPI_DSI0>,
++				 <&tcon_top CLK_TCON_TOP_DSI>;
++			clock-names = "bus", "mod", "top";
++			assigned-clocks = <&ccu CLK_MIPI_DSI0>;
++			assigned-clock-parents = <&ccu CLK_PLL_PERI0_150M>;
++			assigned-clock-rates = <150000000>;
++			resets = <&ccu RST_BUS_MIPI_DSI0>;
++			phys = <&dsi0_phy>;
++			phy-names = "dphy";
++			pinctrl-names = "default";
++			pinctrl-0 = <&dsi0_4lane_pins>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++
++			port {
++				dsi0_in_tcon_lcd0: endpoint {
++					remote-endpoint = <&tcon_lcd0_out_dsi0>;
+ 				};
+ 			};
+ 		};
+ 
++		dsi0_phy: phy@5507000 {
++			compatible = "allwinner,sun8i-t153-dsi-combophy";
++			reg = <0x05507000 0x1000>;
++			clocks = <&ccu CLK_BUS_MIPI_DSI0_AHB>, <&osc24M>;
++			clock-names = "bus", "hosc";
++			resets = <&ccu RST_BUS_MIPI_DSI0>;
++			#phy-cells = <0>;
++			#clock-cells = <1>;
++			status = "disabled";
++		};
++
+ 		r_ccu: clock-controller@7010000 {
+ 			compatible = "allwinner,sun8i-t153-r-ccu";
+ 			reg = <0x07010000 0x250>;
+-- 
+2.34.1
+

@@ -1,0 +1,62 @@
+From 25e8d5797baad7fb292931e7c15c610c72cbe061 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:22:52 +0800
+Subject: [PATCH 26/28] configs: sun8i-t153-atk-dlt153s: trim boot and image
+ options
+
+Drop legacy image formats, distro defaults, FAT, script bootmeth,
+and legacy auto env vars while explicitly retaining HUSH_PARSER,
+extlinux, PXE debug boot, ext4, bootz, raw initrd, DHCP, and TFTP.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ configs/sun8i-t153-atk-dlt153s_defconfig | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/configs/sun8i-t153-atk-dlt153s_defconfig b/configs/sun8i-t153-atk-dlt153s_defconfig
+index 0ff8c237..79ebf6ae 100644
+--- a/configs/sun8i-t153-atk-dlt153s_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s_defconfig
+@@ -29,23 +29,38 @@ CONFIG_SYS_SPI_U_BOOT_OFFS=0x40000
+ CONFIG_SPL_STACK_R_MALLOC_SIMPLE_LEN=0x200000
+ # CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
+ CONFIG_USE_BOOTCOMMAND=y
++# CONFIG_DISTRO_DEFAULTS is not set
+ CONFIG_ENV_SOURCE_FILE="atk-dlt153s"
++# CONFIG_ENV_VARS_UBOOT_CONFIG is not set
+ CONFIG_BOOTCOMMAND="bootflow scan -b; run nand_boot"
+ CONFIG_BOOTSTD_FULL=y
+-CONFIG_BOOTMETH_SCRIPT=y
++# CONFIG_BOOTSTD_DEFAULTS is not set
++CONFIG_BOOTMETH_EXTLINUX=y
++CONFIG_BOOTMETH_EXTLINUX_PXE=y
++# CONFIG_BOOTMETH_SCRIPT is not set
+ # CONFIG_BOOTMETH_VBE is not set
++# CONFIG_LEGACY_IMAGE_FORMAT is not set
++CONFIG_SUPPORT_RAW_INITRD=y
+ CONFIG_SPL_LOAD_FIT=y
+ # CONFIG_SPL_FIT_IMAGE_TINY is not set
+ CONFIG_ARMV7_PSCI_1_0=y
++CONFIG_HUSH_PARSER=y
++CONFIG_CMD_BOOTZ=y
++CONFIG_CMD_EXT4=y
+ CONFIG_CMD_MTD=y
+ CONFIG_CMD_UBI=y
+ # CONFIG_CMD_UBIFS is not set
++CONFIG_CMD_DHCP=y
++CONFIG_CMD_PXE=y
++CONFIG_CMD_TFTPBOOT=y
+ CONFIG_ENV_OFFSET=0x0
+ CONFIG_ENV_IS_IN_MTD=y
+ CONFIG_ENV_MTD_DEV="env"
+ # CONFIG_ENV_IS_IN_FAT is not set
+ # CONFIG_ENV_IS_IN_SPI_FLASH is not set
+ # CONFIG_EFI_LOADER is not set
++CONFIG_DOS_PARTITION=y
++CONFIG_FS_EXT4=y
+ CONFIG_MTD=y
+ CONFIG_DM_MTD=y
+ CONFIG_MTD_SPI_NAND=y
+-- 
+2.34.1
+

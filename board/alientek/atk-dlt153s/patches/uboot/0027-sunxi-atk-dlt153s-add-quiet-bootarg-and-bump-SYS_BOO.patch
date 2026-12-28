@@ -1,0 +1,45 @@
+From 7ee2e279d1911b6cab325e23e8485f1a14c9f290 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:45:22 +0800
+Subject: [PATCH 27/28] sunxi: atk-dlt153s: add quiet bootarg and bump
+ SYS_BOOTM_LEN to 16 MiB
+
+- Add 'quiet' to console_args to cut 115200 bps serial boot stall
+  while keeping the full dmesg ring buffer intact.
+- Increase CONFIG_SYS_BOOTM_LEN to 0x1000000 so bootm accepts the
+  8.36 MiB LZ4-compressed zImage.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ board/sunxi/atk-dlt153s.env              | 2 +-
+ configs/sun8i-t153-atk-dlt153s_defconfig | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/board/sunxi/atk-dlt153s.env b/board/sunxi/atk-dlt153s.env
+index 8222b867..a5152899 100644
+--- a/board/sunxi/atk-dlt153s.env
++++ b/board/sunxi/atk-dlt153s.env
+@@ -9,7 +9,7 @@
+ fit_addr_r=0x44000000
+ fit_conf=conf-default
+ 
+-console_args=console=ttyS0,115200
++console_args=console=ttyS0,115200 quiet
+ 
+ nand_root=root=ubi0:rootfs rootfstype=ubifs
+ 	ubi.mtd=ubi,0,0,0,1 ubi.fm_autoconvert=1 rw
+diff --git a/configs/sun8i-t153-atk-dlt153s_defconfig b/configs/sun8i-t153-atk-dlt153s_defconfig
+index 79ebf6ae..39085269 100644
+--- a/configs/sun8i-t153-atk-dlt153s_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s_defconfig
+@@ -26,6 +26,7 @@ CONFIG_MACH_SUN8I_T153=y
+ CONFIG_SPL_SPI_SUNXI=y
+ CONFIG_SPL_SPI_SUNXI_NAND=y
+ CONFIG_SYS_SPI_U_BOOT_OFFS=0x40000
++CONFIG_SYS_BOOTM_LEN=0x1000000
+ CONFIG_SPL_STACK_R_MALLOC_SIMPLE_LEN=0x200000
+ # CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
+ CONFIG_USE_BOOTCOMMAND=y
+-- 
+2.34.1
+

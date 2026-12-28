@@ -1,0 +1,39 @@
+From cc6b737ee084c4d4e2cdff9b6f215344d2a2fe91 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 15:05:12 +0800
+Subject: [PATCH 60/60] media: sunxi: sun8i-g2d: rename core file to fix module
+ link
+
+Building CONFIG_VIDEO_SUN8I_G2D=m fails with a circular dependency and
+linker error because sun8i-g2d-y includes sun8i-g2d.o while the composite
+module is also named sun8i-g2d.o.
+
+Rename sun8i-g2d.c to sun8i-g2d-core.c to match sun8i-g2d-hw.c,
+sun8i-g2d.h, and the sun8i-ce driver layout while keeping the module name
+as sun8i-g2d.ko.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ drivers/media/platform/sunxi/sun8i-g2d/Makefile                 | 2 +-
+ .../platform/sunxi/sun8i-g2d/{sun8i-g2d.c => sun8i-g2d-core.c}  | 0
+ 2 files changed, 1 insertion(+), 1 deletion(-)
+ rename drivers/media/platform/sunxi/sun8i-g2d/{sun8i-g2d.c => sun8i-g2d-core.c} (100%)
+
+diff --git a/drivers/media/platform/sunxi/sun8i-g2d/Makefile b/drivers/media/platform/sunxi/sun8i-g2d/Makefile
+index 27e0adff0..134ea6e2d 100644
+--- a/drivers/media/platform/sunxi/sun8i-g2d/Makefile
++++ b/drivers/media/platform/sunxi/sun8i-g2d/Makefile
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+ 
+-sun8i-g2d-y := sun8i-g2d.o sun8i-g2d-hw.o
++sun8i-g2d-y := sun8i-g2d-core.o sun8i-g2d-hw.o
+ 
+ obj-$(CONFIG_VIDEO_SUN8I_G2D) += sun8i-g2d.o
+diff --git a/drivers/media/platform/sunxi/sun8i-g2d/sun8i-g2d.c b/drivers/media/platform/sunxi/sun8i-g2d/sun8i-g2d-core.c
+similarity index 100%
+rename from drivers/media/platform/sunxi/sun8i-g2d/sun8i-g2d.c
+rename to drivers/media/platform/sunxi/sun8i-g2d/sun8i-g2d-core.c
+-- 
+2.34.1
+

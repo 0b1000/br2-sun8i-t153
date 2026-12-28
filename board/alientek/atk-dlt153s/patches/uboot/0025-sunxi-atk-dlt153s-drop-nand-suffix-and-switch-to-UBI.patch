@@ -1,0 +1,290 @@
+From 16650124b4f1e9a6cff521b4197d042da5e40d5f Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:11:52 +0800
+Subject: [PATCH 25/28] sunxi: atk-dlt153s: drop -nand suffix and switch to UBI
+ boot volume
+
+Drop the -nand board suffix, disable unused legacy options in
+defconfig, sync the 4-partition DTS and mmc0 alias from Linux, and
+load FIT boot.itb from the UBI static volume 'boot' with fit_conf.
+
+- Rename defconfig, env, u-boot.dtsi, and upstream DTS/overlays.
+- List all board overlays in board/sunxi/MAINTAINERS.
+- Disable EFI_LOADER, ENV_IS_IN_FAT, BOOTMETH_VBE, and CMD_UBIFS.
+- Switch nand_load to 'ubi part ubi && ubi read ${fit_addr_r} boot'.
+- Use native multi-FDT fit_conf (conf-default) without hush loop.
+- Switch mmc_root to PARTUUID=54313533-02.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ ....dtsi => sun8i-t153-atk-dlt153s-u-boot.dtsi} |  0
+ board/sunxi/MAINTAINERS                         | 17 ++++++++++-------
+ .../{atk-dlt153s-nand.env => atk-dlt153s.env}   | 14 +++++++-------
+ ...fconfig => sun8i-t153-atk-dlt153s_defconfig} |  8 ++++++--
+ dts/upstream/Bindings/arm/sunxi.yaml            |  4 ++--
+ ... sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso} |  2 +-
+ ...ds.dtso => sun8i-t153-atk-dlt153s-lvds.dtso} |  2 +-
+ ...> sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso} |  2 +-
+ ...=> sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso} |  2 +-
+ ...o => sun8i-t153-atk-dlt153s-rgb-7-600p.dtso} |  2 +-
+ ...153s-nand.dts => sun8i-t153-atk-dlt153s.dts} | 12 ++++--------
+ 11 files changed, 34 insertions(+), 31 deletions(-)
+ rename arch/arm/dts/{sun8i-t153-atk-dlt153s-nand-u-boot.dtsi => sun8i-t153-atk-dlt153s-u-boot.dtsi} (100%)
+ rename board/sunxi/{atk-dlt153s-nand.env => atk-dlt153s.env} (57%)
+ rename configs/{sun8i-t153-atk-dlt153s-nand_defconfig => sun8i-t153-atk-dlt153s_defconfig} (87%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso => sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso} (95%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand-lvds.dtso => sun8i-t153-atk-dlt153s-lvds.dtso} (96%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso => sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso} (96%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso => sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso} (96%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso => sun8i-t153-atk-dlt153s-rgb-7-600p.dtso} (96%)
+ rename dts/upstream/src/arm/allwinner/{sun8i-t153-atk-dlt153s-nand.dts => sun8i-t153-atk-dlt153s.dts} (96%)
+
+diff --git a/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi b/arch/arm/dts/sun8i-t153-atk-dlt153s-u-boot.dtsi
+similarity index 100%
+rename from arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+rename to arch/arm/dts/sun8i-t153-atk-dlt153s-u-boot.dtsi
+diff --git a/board/sunxi/MAINTAINERS b/board/sunxi/MAINTAINERS
+index e1f5c5d5..61a545a2 100644
+--- a/board/sunxi/MAINTAINERS
++++ b/board/sunxi/MAINTAINERS
+@@ -642,13 +642,16 @@ S:	Maintained
+ F:	configs/zeropi_defconfig
+ F:	arch/arm/dts/sun8i-h3-zeropi.dts
+ 
+-ALIENTEK ATK-DLT153S-NAND BOARD
++ALIENTEK ATK-DLT153S BOARD
+ M:	0b1000 <14858335+0b1000@users.noreply.github.com>
+ S:	Maintained
+-F:	arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+-F:	board/sunxi/atk-dlt153s-nand.env
+-F:	configs/sun8i-t153-atk-dlt153s-nand_defconfig
++F:	arch/arm/dts/sun8i-t153-atk-dlt153s-u-boot.dtsi
++F:	board/sunxi/atk-dlt153s.env
++F:	configs/sun8i-t153-atk-dlt153s_defconfig
+ F:	dts/upstream/src/arm/allwinner/sun8i-t153.dtsi
+-F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+-F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+-F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s.dts
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-lvds.dtso
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso
++F:	dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-7-600p.dtso
+diff --git a/board/sunxi/atk-dlt153s-nand.env b/board/sunxi/atk-dlt153s.env
+similarity index 57%
+rename from board/sunxi/atk-dlt153s-nand.env
+rename to board/sunxi/atk-dlt153s.env
+index 4e3c8ed5..8222b867 100644
+--- a/board/sunxi/atk-dlt153s-nand.env
++++ b/board/sunxi/atk-dlt153s.env
+@@ -1,24 +1,24 @@
+ /* SPDX-License-Identifier: GPL-2.0+ */
+ /*
+- * Default environment for Alientek ATK-DLT153S-NAND (sun8i-t153)
++ * Default environment for Alientek ATK-DLT153S (sun8i-t153)
++ *
++ * Set 'fit_conf' (e.g. "conf-default" or "conf-esp-hosted-spi") to select
++ * a FIT configuration from boot.itb.
+  */
+ 
+ fit_addr_r=0x44000000
+-fit_conf=conf-nand
++fit_conf=conf-default
+ 
+ console_args=console=ttyS0,115200
+ 
+ nand_root=root=ubi0:rootfs rootfstype=ubifs
+ 	ubi.mtd=ubi,0,0,0,1 ubi.fm_autoconvert=1 rw
+-mmc_root=root=/dev/mmcblk0p1 rootwait rw
++mmc_root=root=PARTUUID=54313533-02 rootwait rw
+ 
+ set_nand_bootargs=setenv bootargs ${console_args} ${nand_root}
+ set_mmc_bootargs=setenv bootargs ${console_args} ${mmc_root}
+ 
+-nand_load=mtd read kernel ${fit_addr_r} 0x0 0x1000 &&
+-	fdt addr ${fit_addr_r} &&
+-	fdt header get fit_size totalsize &&
+-	mtd read kernel ${fit_addr_r} 0x0 ${fit_size}
++nand_load=ubi part ubi && ubi read ${fit_addr_r} boot
+ nand_boot=run nand_load &&
+ 	run set_nand_bootargs &&
+ 	bootm ${fit_addr_r}#${fit_conf}
+diff --git a/configs/sun8i-t153-atk-dlt153s-nand_defconfig b/configs/sun8i-t153-atk-dlt153s_defconfig
+similarity index 87%
+rename from configs/sun8i-t153-atk-dlt153s-nand_defconfig
+rename to configs/sun8i-t153-atk-dlt153s_defconfig
+index 094bce42..0ff8c237 100644
+--- a/configs/sun8i-t153-atk-dlt153s-nand_defconfig
++++ b/configs/sun8i-t153-atk-dlt153s_defconfig
+@@ -3,7 +3,7 @@ CONFIG_ARCH_SUNXI=y
+ CONFIG_TEXT_BASE=0x43500000
+ CONFIG_HAS_CUSTOM_SYS_INIT_SP_ADDR=y
+ CONFIG_CUSTOM_SYS_INIT_SP_ADDR=0x44000000
+-CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun8i-t153-atk-dlt153s-nand"
++CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun8i-t153-atk-dlt153s"
+ CONFIG_SPL=y
+ CONFIG_DRAM_SUNXI_DX_ODT=0x00000808
+ CONFIG_DRAM_SUNXI_DX_DRI=0x00000c0c
+@@ -29,19 +29,23 @@ CONFIG_SYS_SPI_U_BOOT_OFFS=0x40000
+ CONFIG_SPL_STACK_R_MALLOC_SIMPLE_LEN=0x200000
+ # CONFIG_SYS_MALLOC_CLEAR_ON_INIT is not set
+ CONFIG_USE_BOOTCOMMAND=y
+-CONFIG_ENV_SOURCE_FILE="atk-dlt153s-nand"
++CONFIG_ENV_SOURCE_FILE="atk-dlt153s"
+ CONFIG_BOOTCOMMAND="bootflow scan -b; run nand_boot"
+ CONFIG_BOOTSTD_FULL=y
+ CONFIG_BOOTMETH_SCRIPT=y
++# CONFIG_BOOTMETH_VBE is not set
+ CONFIG_SPL_LOAD_FIT=y
+ # CONFIG_SPL_FIT_IMAGE_TINY is not set
+ CONFIG_ARMV7_PSCI_1_0=y
+ CONFIG_CMD_MTD=y
+ CONFIG_CMD_UBI=y
++# CONFIG_CMD_UBIFS is not set
+ CONFIG_ENV_OFFSET=0x0
+ CONFIG_ENV_IS_IN_MTD=y
+ CONFIG_ENV_MTD_DEV="env"
++# CONFIG_ENV_IS_IN_FAT is not set
+ # CONFIG_ENV_IS_IN_SPI_FLASH is not set
++# CONFIG_EFI_LOADER is not set
+ CONFIG_MTD=y
+ CONFIG_DM_MTD=y
+ CONFIG_MTD_SPI_NAND=y
+diff --git a/dts/upstream/Bindings/arm/sunxi.yaml b/dts/upstream/Bindings/arm/sunxi.yaml
+index 81809d3f..7feed520 100644
+--- a/dts/upstream/Bindings/arm/sunxi.yaml
++++ b/dts/upstream/Bindings/arm/sunxi.yaml
+@@ -16,9 +16,9 @@ properties:
+   compatible:
+     oneOf:
+ 
+-      - description: Alientek ATK-DLT153S-NAND
++      - description: Alientek ATK-DLT153S
+         items:
+-          - const: alientek,atk-dlt153s-nand
++          - const: alientek,atk-dlt153s
+           - const: allwinner,sun8i-t153
+ 
+       - description: Allwinner A100 Perf1 Board
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso
+similarity index 95%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso
+index bac4683e..2d3025cf 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-esp-hosted-spi.dtso
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+ /*
+  * Devicetree overlay for an Espressif coprocessor running esp-hosted-linux
+- * (ESP32/S2/S3/C2/C3/C5/C6/C61) over SPI2 on the ATK-DLT153S-NAND expansion header.
++ * (ESP32/S2/S3/C2/C3/C5/C6/C61) over SPI2 on the ATK-DLT153S expansion header.
+  *
+  * Adjust reset-gpios, handshake-gpios, and data-ready-gpios to match the
+  * actual expansion header wiring. Avoid PK10 (pwm0_ch6_pk_pins), PJ0 (hp-det),
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-lvds.dtso
+similarity index 96%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-lvds.dtso
+index 86d96cd0..dd21eb0b 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-lvds.dtso
+@@ -3,7 +3,7 @@
+  * Copyright (C) 2024 Allwinner Technology Co., Ltd.
+  *
+  * Devicetree overlay for the Alientek 10.1-inch 1280x800 LVDS LCD panel,
+- * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S.
+  */
+ 
+ /dts-v1/;
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso
+similarity index 96%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso
+index 67ff8492..ec210876 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-10p1-800p.dtso
+@@ -3,7 +3,7 @@
+  * Copyright (C) 2024 Allwinner Technology Co., Ltd.
+  *
+  * Devicetree overlay for the Alientek 10.1-inch 1280x800 RGB LCD panel,
+- * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S.
+  */
+ 
+ /dts-v1/;
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso
+similarity index 96%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso
+index c567dd7b..66104ca3 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-4p3-480p.dtso
+@@ -3,7 +3,7 @@
+  * Copyright (C) 2024 Allwinner Technology Co., Ltd.
+  *
+  * Devicetree overlay for the Alientek 4.3-inch 800x480 RGB LCD panel,
+- * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S.
+  */
+ 
+ /dts-v1/;
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-7-600p.dtso
+similarity index 96%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-7-600p.dtso
+index 6c9e538e..6978dcd9 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-rgb-7-600p.dtso
+@@ -3,7 +3,7 @@
+  * Copyright (C) 2024 Allwinner Technology Co., Ltd.
+  *
+  * Devicetree overlay for the Alientek 7-inch 1024x600 RGB LCD panel,
+- * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S.
+  */
+ 
+ /dts-v1/;
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s.dts
+similarity index 96%
+rename from dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+rename to dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s.dts
+index 1c3d3721..143004cf 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s.dts
+@@ -11,12 +11,13 @@
+ #include "sun8i-t153.dtsi"
+ 
+ / {
+-	model = "Alientek ATK-DLT153S-NAND";
+-	compatible = "alientek,atk-dlt153s-nand", "allwinner,sun8i-t153";
++	model = "Alientek ATK-DLT153S";
++	compatible = "alientek,atk-dlt153s", "allwinner,sun8i-t153";
+ 
+ 	aliases {
+ 		ethernet0 = &gmac0;
+ 		ethernet1 = &gmac1;
++		mmc0 = &mmc0;
+ 		serial0 = &uart0;
+ 		serial5 = &uart5;
+ 		serial7 = &uart7;
+@@ -351,13 +352,8 @@
+ 			};
+ 
+ 			partition@200000 {
+-				label = "kernel";
+-				reg = <0x00200000 0x00a00000>;
+-			};
+-
+-			partition@c00000 {
+ 				label = "ubi";
+-				reg = <0x00c00000 0x1f400000>;
++				reg = <0x00200000 0x1fe00000>;
+ 			};
+ 		};
+ 	};
+-- 
+2.34.1
+

@@ -1,0 +1,36 @@
+From 0f57a872b38fe93eea301848652434766bf4780a Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 09:44:32 +0800
+Subject: [PATCH 53/60] ARM: dts: sunxi: t153: raise APB UART clock to 32 MHz
+ for 2 Mbps
+
+Assign CLK_APB_UART to pll-peri0-480m / 15 (32 MHz) on
+ATK-DLT153S-NAND so dw-apb-uart produces an exact 2 Mbps divisor
+(32 MHz / 16) for high-speed serial transfers while keeping 115200
+usable.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+index 28778b29e..1c3d37215 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+@@ -127,6 +127,12 @@ &can1 {
+ 	status = "okay";
+ };
+ 
++&ccu {
++	assigned-clocks = <&ccu CLK_APB_UART>;
++	assigned-clock-parents = <&ccu CLK_PLL_PERI0_480M>;
++	assigned-clock-rates = <32000000>;
++};
++
+ &dsi0 {
+ 	vcc-dsi-supply = <&reg_vcc3v3>;
+ };
+-- 
+2.34.1
+

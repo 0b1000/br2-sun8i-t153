@@ -1,0 +1,472 @@
+From 06b9eed026caba4f57a34f4ed7b4957be4ffee58 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 02:52:24 +0800
+Subject: [PATCH 48/60] ARM: dts: sunxi: add ATK-DLT153S-NAND RGB and LVDS
+ overlays
+
+Add panel overlays for 4.3-inch 800x480 RGB, 7-inch 1024x600 RGB,
+10.1-inch 1280x800 RGB, and 10.1-inch 1280x800 LVDS panels.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/Makefile          |  13 +++
+ .../sun8i-t153-atk-dlt153s-nand-lvds.dtso     | 100 ++++++++++++++++++
+ ...i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso |  95 +++++++++++++++++
+ ...8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso |  95 +++++++++++++++++
+ ...un8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso |  95 +++++++++++++++++
+ 5 files changed, 398 insertions(+)
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+ create mode 100644 arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+
+diff --git a/arch/arm/boot/dts/allwinner/Makefile b/arch/arm/boot/dts/allwinner/Makefile
+index 2d281c9e2..970571ead 100644
+--- a/arch/arm/boot/dts/allwinner/Makefile
++++ b/arch/arm/boot/dts/allwinner/Makefile
+@@ -205,6 +205,7 @@ DTC_FLAGS_sun8i-h3-bananapi-m2-plus-v1.2 := -@
+ DTC_FLAGS_sun8i-h3-orangepi-pc-plus := -@
+ DTC_FLAGS_sun8i-t113s-netcube-nagami-basic-carrier := -@
+ DTC_FLAGS_sun8i-t113s-netcube-dobermann := -@
++DTC_FLAGS_sun8i-t153-atk-dlt153s-nand := -@
+ DTC_FLAGS_sun8i-v3s-netcube-kumquat := -@
+ dtb-$(CONFIG_MACH_SUN8I) += \
+ 	sun8i-a23-evb.dtb \
+@@ -270,6 +271,10 @@ dtb-$(CONFIG_MACH_SUN8I) += \
+ 	sun8i-t113s-netcube-nagami-keypad-carrier.dtb \
+ 	sun8i-t153-atk-dlt153s-nand.dtb \
+ 	sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtb \
++	sun8i-t153-atk-dlt153s-nand-lvds.dtb \
++	sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtb \
++	sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtb \
++	sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtb \
+ 	sun8i-t3-cqa3t-bv3.dtb \
+ 	sun8i-v3-sl631-imx179.dtb \
+ 	sun8i-v3s-anbernic-rg-nano.dtb \
+@@ -283,6 +288,14 @@ sun8i-h3-orangepi-zero-plus2-interface-board-dtbs += \
+ 	sun8i-h3-orangepi-zero-plus2.dtb sun8i-orangepi-zero-interface-board.dtbo
+ sun8i-t153-atk-dlt153s-nand-esp-hosted-spi-dtbs += \
+ 	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-esp-hosted-spi.dtbo
++sun8i-t153-atk-dlt153s-nand-lvds-dtbs += \
++	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-lvds.dtbo
++sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p-dtbs += \
++	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtbo
++sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p-dtbs += \
++	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtbo
++sun8i-t153-atk-dlt153s-nand-rgb-7-600p-dtbs += \
++	sun8i-t153-atk-dlt153s-nand.dtb sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtbo
+ dtb-$(CONFIG_MACH_SUN9I) += \
+ 	sun9i-a80-optimus.dtb \
+ 	sun9i-a80-cubieboard4.dtb
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+new file mode 100644
+index 000000000..86d96cd06
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-lvds.dtso
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 10.1-inch 1280x800 LVDS LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-lvds-10p1-800p", "panel-lvds";
++		data-mapping = "vesa-24";
++		width-mm = <217>;
++		height-mm = <136>;
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <59000000>;
++			hactive = <1280>;
++			vactive = <800>;
++			hback-porch = <90>;
++			hfront-porch = <60>;
++			vback-porch = <13>;
++			vfront-porch = <7>;
++			hsync-len = <10>;
++			vsync-len = <3>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_lvds>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&dsi0_phy {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lvds0_pins>;
++	phys = <&dsi0_phy>;
++	phy-names = "lvds";
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_lvds: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+new file mode 100644
+index 000000000..67ff84927
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-10p1-800p.dtso
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 10.1-inch 1280x800 RGB LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-rgb-10p1-800p", "panel-dpi";
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <71100000>;
++			hactive = <1280>;
++			vactive = <800>;
++			hfront-porch = <70>;
++			hback-porch = <80>;
++			hsync-len = <10>;
++			vback-porch = <10>;
++			vfront-porch = <10>;
++			vsync-len = <3>;
++			hsync-active = <0>;
++			vsync-active = <0>;
++			de-active = <0>;
++			pixelclk-active = <1>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_rgb>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb888_pk_pins>;
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+new file mode 100644
+index 000000000..c567dd7ba
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-4p3-480p.dtso
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 4.3-inch 800x480 RGB LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-rgb-4p3-480p", "panel-dpi";
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <33000000>;
++			hactive = <800>;
++			vactive = <480>;
++			hfront-porch = <40>;
++			hback-porch = <88>;
++			hsync-len = <48>;
++			vback-porch = <32>;
++			vfront-porch = <13>;
++			vsync-len = <3>;
++			hsync-active = <0>;
++			vsync-active = <0>;
++			de-active = <0>;
++			pixelclk-active = <0>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_rgb>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb888_pk_pins>;
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+new file mode 100644
+index 000000000..6c9e538e0
+--- /dev/null
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand-rgb-7-600p.dtso
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
++/*
++ * Copyright (C) 2024 Allwinner Technology Co., Ltd.
++ *
++ * Devicetree overlay for the Alientek 7-inch 1024x600 RGB LCD panel,
++ * PWM backlight, and Goodix GT911 touchscreen on ATK-DLT153S-NAND.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++&{/} {
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm2 6 25000 0>;
++		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
++		default-brightness-level = <8>;
++	};
++
++	panel: panel {
++		compatible = "alientek,atk-rgb-7-600p", "panel-dpi";
++		power-supply = <&reg_vcc3v3>;
++		backlight = <&backlight>;
++
++		panel-timing {
++			clock-frequency = <51000000>;
++			hactive = <1024>;
++			vactive = <600>;
++			hfront-porch = <160>;
++			hback-porch = <140>;
++			hsync-len = <20>;
++			vback-porch = <20>;
++			vfront-porch = <12>;
++			vsync-len = <3>;
++			hsync-active = <0>;
++			vsync-active = <0>;
++			de-active = <0>;
++			pixelclk-active = <0>;
++		};
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&tcon_lcd0_out_rgb>;
++			};
++		};
++	};
++};
++
++&de {
++	status = "okay";
++};
++
++&mixer0 {
++	status = "okay";
++};
++
++&tcon_top {
++	status = "okay";
++};
++
++&i2c4 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	touchscreen@14 {
++		compatible = "goodix,gt911";
++		reg = <0x14>;
++		interrupt-parent = <&pio>;
++		interrupts = <0 22 IRQ_TYPE_LEVEL_HIGH>; /* PA22 */
++		irq-gpios = <&pio 0 22 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&pio 0 21 GPIO_ACTIVE_HIGH>; /* PA21 */
++	};
++};
++
++&pwm2 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&pwm2_ch6_pj_pin>;
++	status = "okay";
++};
++
++&tcon_lcd0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&lcd_rgb888_pk_pins>;
++	status = "okay";
++};
++
++&tcon_lcd0_out {
++	tcon_lcd0_out_rgb: endpoint@0 {
++		reg = <0>;
++		remote-endpoint = <&panel_in>;
++	};
++};
+-- 
+2.34.1
+

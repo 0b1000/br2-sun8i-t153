@@ -1,0 +1,33 @@
+From 97b0df5219c26656c5290ce9003f3a2e138024a8 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:11:51 +0800
+Subject: [PATCH 54/60] dt-bindings: arm: sunxi: drop -nand suffix from
+ ATK-DLT153S
+
+Update the Alientek ATK-DLT153S board compatible from
+alientek,atk-dlt153s-nand to alientek,atk-dlt153s.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ Documentation/devicetree/bindings/arm/sunxi.yaml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/arm/sunxi.yaml b/Documentation/devicetree/bindings/arm/sunxi.yaml
+index a7298c568..f8397e383 100644
+--- a/Documentation/devicetree/bindings/arm/sunxi.yaml
++++ b/Documentation/devicetree/bindings/arm/sunxi.yaml
+@@ -16,9 +16,9 @@ properties:
+   compatible:
+     oneOf:
+ 
+-      - description: Alientek ATK-DLT153S-NAND
++      - description: Alientek ATK-DLT153S
+         items:
+-          - const: alientek,atk-dlt153s-nand
++          - const: alientek,atk-dlt153s
+           - const: allwinner,sun8i-t153
+ 
+       - description: Allwinner A100 Perf1 Board
+-- 
+2.34.1
+

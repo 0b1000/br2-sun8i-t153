@@ -1,0 +1,172 @@
+From 46f26ddd9250c3dc9e0ad4a3b456f0c6b9adac5b Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 02:52:24 +0800
+Subject: [PATCH 47/60] ARM: dts: sunxi: t153: add DSI0, combo PHY, CMA, and
+ fix tcon-top
+
+- Fix missing reg=<0> on tcon_top_mixer0_out endpoint and add VO0 reg reset.
+- Add dsi0_4lane_pins, lvds1_pins, disabled dsi0@5506000 and dsi0_phy@5507000.
+- Add board vcc-dsi-supply and 64 MiB reusable linux,cma pool above U-Boot.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../allwinner/sun8i-t153-atk-dlt153s-nand.dts | 13 ++++
+ arch/arm/boot/dts/allwinner/sun8i-t153.dtsi   | 69 ++++++++++++++++++-
+ 2 files changed, 80 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+index f7b1c1da7..28778b29e 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+@@ -84,6 +84,15 @@ e907_dram: e907-dram@42144000 {
+ 			reg = <0x42144000 0x2bc000>;
+ 			no-map;
+ 		};
++
++		linux,cma {
++			compatible = "shared-dma-pool";
++			reusable;
++			size = <0x04000000>;
++			alignment = <0x00200000>;
++			alloc-ranges = <0x48000000 0x10000000>;
++			linux,cma-default;
++		};
+ 	};
+ 
+ 	sound {
+@@ -118,6 +127,10 @@ &can1 {
+ 	status = "okay";
+ };
+ 
++&dsi0 {
++	vcc-dsi-supply = <&reg_vcc3v3>;
++};
++
+ &e907_rproc {
+ 	memory-region = <&e907_vdev0buffer>, <&e907_vdev0vring0>,
+ 			<&e907_vdev0vring1>, <&e907_dram>;
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+index c86b1f754..eb638e482 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+@@ -6,6 +6,7 @@
+ #include <dt-bindings/clock/sun6i-rtc.h>
+ #include <dt-bindings/clock/sun8i-t153-ccu.h>
+ #include <dt-bindings/clock/sun8i-t153-r-ccu.h>
++#include <dt-bindings/clock/sun8i-tcon-top.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/reset/sun8i-t153-ccu.h>
+ #include <dt-bindings/reset/sun8i-t153-r-ccu.h>
+@@ -436,6 +437,13 @@ can1_pj_pins: can1-pj-pins {
+ 				drive-strength = <20>;
+ 			};
+ 
++			dsi0_4lane_pins: dsi0-4lane-pins {
++				pins = "PD0", "PD1", "PD2", "PD3", "PD4", "PD5",
++				       "PD6", "PD7", "PD8", "PD9";
++				function = "dsi";
++				drive-strength = <30>;
++			};
++
+ 			gmac0_rgmii_pins: gmac0-rgmii-pins {
+ 				pins = "PA4", "PA5", "PA6", "PA7", "PA8", "PA9",
+ 				       "PA10", "PA11", "PA12", "PA13", "PA14",
+@@ -535,6 +543,13 @@ lvds0_pins: lvds0-pins {
+ 				drive-strength = <30>;
+ 			};
+ 
++			lvds1_pins: lvds1-pins {
++				pins = "PD10", "PD11", "PD12", "PD13", "PD14",
++				       "PD15", "PD16", "PD17", "PD18", "PD19";
++				function = "lvds1";
++				drive-strength = <30>;
++			};
++
+ 			mmc0_pins: mmc0-pins {
+ 				pins = "PF0", "PF1", "PF2", "PF3", "PF4", "PF5";
+ 				function = "sdc0";
+@@ -925,7 +940,9 @@ tcon_top: tcon-top@5500000 {
+ 				 <&ccu CLK_TCON_LCD0>;
+ 			clock-names = "bus", "dsi";
+ 			clock-output-names = "tcon-top-dsi";
+-			resets = <&ccu RST_BUS_VIDEO_OUT0>;
++			resets = <&ccu RST_BUS_VIDEO_OUT0>,
++				 <&ccu RST_BUS_VO0_REG>;
++			reset-names = "bus", "reg";
+ 			#clock-cells = <1>;
+ 			status = "disabled";
+ 
+@@ -942,9 +959,12 @@ tcon_top_mixer0_in_mixer0: endpoint {
+ 				};
+ 
+ 				tcon_top_mixer0_out: port@1 {
++					#address-cells = <1>;
++					#size-cells = <0>;
+ 					reg = <1>;
+ 
+-					tcon_top_mixer0_out_tcon_lcd0: endpoint {
++					tcon_top_mixer0_out_tcon_lcd0: endpoint@0 {
++						reg = <0>;
+ 						remote-endpoint = <&tcon_lcd0_in_tcon_top_mixer0>;
+ 					};
+ 				};
+@@ -978,11 +998,56 @@ tcon_lcd0_in_tcon_top_mixer0: endpoint {
+ 				};
+ 
+ 				tcon_lcd0_out: port@1 {
++					#address-cells = <1>;
++					#size-cells = <0>;
+ 					reg = <1>;
++
++					tcon_lcd0_out_dsi0: endpoint@1 {
++						reg = <1>;
++						remote-endpoint = <&dsi0_in_tcon_lcd0>;
++					};
+ 				};
+ 			};
+ 		};
+ 
++		dsi0: dsi@5506000 {
++			compatible = "allwinner,sun8i-t153-mipi-dsi";
++			reg = <0x05506000 0x1000>;
++			interrupts = <GIC_SPI 91 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_MIPI_DSI0_AHB>,
++				 <&ccu CLK_MIPI_DSI0>,
++				 <&tcon_top CLK_TCON_TOP_DSI>;
++			clock-names = "bus", "mod", "top";
++			assigned-clocks = <&ccu CLK_MIPI_DSI0>;
++			assigned-clock-parents = <&ccu CLK_PLL_PERI0_150M>;
++			assigned-clock-rates = <150000000>;
++			resets = <&ccu RST_BUS_MIPI_DSI0>;
++			phys = <&dsi0_phy>;
++			phy-names = "dphy";
++			pinctrl-names = "default";
++			pinctrl-0 = <&dsi0_4lane_pins>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			status = "disabled";
++
++			port {
++				dsi0_in_tcon_lcd0: endpoint {
++					remote-endpoint = <&tcon_lcd0_out_dsi0>;
++				};
++			};
++		};
++
++		dsi0_phy: phy@5507000 {
++			compatible = "allwinner,sun8i-t153-dsi-combophy";
++			reg = <0x05507000 0x1000>;
++			clocks = <&ccu CLK_BUS_MIPI_DSI0_AHB>, <&osc24M>;
++			clock-names = "bus", "hosc";
++			resets = <&ccu RST_BUS_MIPI_DSI0>;
++			#phy-cells = <0>;
++			#clock-cells = <1>;
++			status = "disabled";
++		};
++
+ 		r_ccu: clock-controller@7010000 {
+ 			compatible = "allwinner,sun8i-t153-r-ccu";
+ 			reg = <0x07010000 0x250>;
+-- 
+2.34.1
+

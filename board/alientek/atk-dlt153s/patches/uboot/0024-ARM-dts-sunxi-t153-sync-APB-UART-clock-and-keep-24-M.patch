@@ -1,0 +1,53 @@
+From 51132704e2793c3fa369f65105de11691ab6c46d Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 09:44:32 +0800
+Subject: [PATCH 24/28] ARM: dts: sunxi: t153: sync APB UART clock and keep 24
+ MHz in U-Boot
+
+Sync the 32 MHz CLK_APB_UART assignment from Linux into
+dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts and
+delete those assigned-clock* properties in the -u-boot.dtsi overlay
+so U-Boot keeps its 24 MHz oscillator console divisor.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi        | 5 +++++
+ .../src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts       | 6 ++++++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi b/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+index d30c27d0..e1d64d43 100644
+--- a/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
++++ b/arch/arm/dts/sun8i-t153-atk-dlt153s-nand-u-boot.dtsi
+@@ -18,6 +18,11 @@
+ 
+ &ccu {
+ 	bootph-all;
++
++	/* The U-Boot console divisor is based on the 24 MHz oscillator. */
++	/delete-property/ assigned-clocks;
++	/delete-property/ assigned-clock-parents;
++	/delete-property/ assigned-clock-rates;
+ };
+ 
+ &pio {
+diff --git a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+index 28778b29..1c3d3721 100644
+--- a/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
++++ b/dts/upstream/src/arm/allwinner/sun8i-t153-atk-dlt153s-nand.dts
+@@ -127,6 +127,12 @@
+ 	status = "okay";
+ };
+ 
++&ccu {
++	assigned-clocks = <&ccu CLK_APB_UART>;
++	assigned-clock-parents = <&ccu CLK_PLL_PERI0_480M>;
++	assigned-clock-rates = <32000000>;
++};
++
+ &dsi0 {
+ 	vcc-dsi-supply = <&reg_vcc3v3>;
+ };
+-- 
+2.34.1
+

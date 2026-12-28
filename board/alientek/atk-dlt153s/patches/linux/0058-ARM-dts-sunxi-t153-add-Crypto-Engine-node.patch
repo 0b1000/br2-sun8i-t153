@@ -1,0 +1,42 @@
+From 0d00d141a4e49139e1bd786181bec6ba5535f491 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 10:55:22 +0800
+Subject: [PATCH 58/60] ARM: dts: sunxi: t153: add Crypto Engine node
+
+Add the non-secure Crypto Engine node (0x03040000, size 0x800,
+GIC_SPI 52) to sun8i-t153.dtsi using CLK_BUS_CE_SYS_IP_AHB,
+CLK_CE_SYS, CLK_MBUS_BUS_CE_SYS, CLK_BUS_CE_SYS,
+CLK_MBUS_BUS_CE_SYS_SW_CFG, and RST_BUS_CE_SYS.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/sun8i-t153.dtsi | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+index 53b1ccebb..e7b387d2a 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+@@ -395,6 +395,19 @@ ths_calibration: calib@2c {
+ 			};
+ 		};
+ 
++		crypto: crypto@3040000 {
++			compatible = "allwinner,sun8i-t153-crypto";
++			reg = <0x03040000 0x800>;
++			interrupts = <GIC_SPI 52 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_CE_SYS_IP_AHB>,
++				 <&ccu CLK_CE_SYS>,
++				 <&ccu CLK_MBUS_BUS_CE_SYS>,
++				 <&ccu CLK_BUS_CE_SYS>,
++				 <&ccu CLK_MBUS_BUS_CE_SYS_SW_CFG>;
++			clock-names = "bus", "mod", "ram", "sys", "mbus-en";
++			resets = <&ccu RST_BUS_CE_SYS>;
++		};
++
+ 		gic: interrupt-controller@3401000 {
+ 			compatible = "arm,gic-400";
+ 			reg = <0x03401000 0x1000>,
+-- 
+2.34.1
+

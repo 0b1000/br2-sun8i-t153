@@ -1,0 +1,30 @@
+From 199292dd26aeff83e1fb1efcc47681b38aea4b4d Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 02:52:23 +0800
+Subject: [PATCH 42/60] clk: sunxi-ng: sun8i-t153: propagate tcon-lcd0 rate to
+ pll-video0
+
+Add CLK_SET_RATE_PARENT to tcon_lcd0_clk so RGB and LVDS modes can tune
+pll-video0 for exact pixel clocks. de and g2d stay pinned to pll-peri0.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ drivers/clk/sunxi-ng/ccu-sun8i-t153.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/sunxi-ng/ccu-sun8i-t153.c b/drivers/clk/sunxi-ng/ccu-sun8i-t153.c
+index 86d1cdf44..35ee5c041 100644
+--- a/drivers/clk/sunxi-ng/ccu-sun8i-t153.c
++++ b/drivers/clk/sunxi-ng/ccu-sun8i-t153.c
+@@ -1279,7 +1279,7 @@ static SUNXI_CCU_M_WITH_MUX_GATE(tcon_lcd0_clk, "tcon-lcd0",
+ 			0, 5,  /* M */
+ 			24, 3,  /* mux */
+ 			BIT(31),	/* gate */
+-			0);
++			CLK_SET_RATE_PARENT);
+ 
+ static SUNXI_CCU_GATE(tcon_lcd0_ahb_bus_clk, "tcon-lcd0-ahb-bus",
+ 			"osc24M",
+-- 
+2.34.1
+

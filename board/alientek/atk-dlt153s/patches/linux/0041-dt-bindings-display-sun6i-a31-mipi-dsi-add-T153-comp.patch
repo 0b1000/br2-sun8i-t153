@@ -1,0 +1,76 @@
+From bd5f379cd7bc6c2c46aa4b24c31372f0e87bbe76 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 02:52:23 +0800
+Subject: [PATCH 41/60] dt-bindings: display: sun6i-a31-mipi-dsi: add T153
+ compatible
+
+Add allwinner,sun8i-t153-mipi-dsi with required vcc-dsi-supply and an
+optional "top" clock for TCON TOP DSI gating.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ .../display/allwinner,sun6i-a31-mipi-dsi.yaml | 22 +++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/display/allwinner,sun6i-a31-mipi-dsi.yaml b/Documentation/devicetree/bindings/display/allwinner,sun6i-a31-mipi-dsi.yaml
+index c731fbdc2..99543938f 100644
+--- a/Documentation/devicetree/bindings/display/allwinner,sun6i-a31-mipi-dsi.yaml
++++ b/Documentation/devicetree/bindings/display/allwinner,sun6i-a31-mipi-dsi.yaml
+@@ -15,6 +15,7 @@ properties:
+     oneOf:
+       - enum:
+           - allwinner,sun6i-a31-mipi-dsi
++          - allwinner,sun8i-t153-mipi-dsi
+           - allwinner,sun50i-a64-mipi-dsi
+           - allwinner,sun50i-a100-mipi-dsi
+       - items:
+@@ -32,11 +33,14 @@ properties:
+     items:
+       - description: Bus Clock
+       - description: Module Clock
++      - description: TCON TOP DSI Clock
+ 
+   clock-names:
++    minItems: 2
+     items:
+       - const: bus
+       - const: mod
++      - const: top
+ 
+   resets:
+     maxItems: 1
+@@ -74,6 +78,7 @@ allOf:
+           contains:
+             enum:
+               - allwinner,sun6i-a31-mipi-dsi
++              - allwinner,sun8i-t153-mipi-dsi
+               - allwinner,sun50i-a100-mipi-dsi
+ 
+     then:
+@@ -95,6 +100,23 @@ allOf:
+           contains:
+             enum:
+               - allwinner,sun6i-a31-mipi-dsi
++              - allwinner,sun50i-a100-mipi-dsi
++
++    then:
++      properties:
++        clocks:
++          maxItems: 2
++
++        clock-names:
++          maxItems: 2
++
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - allwinner,sun6i-a31-mipi-dsi
++              - allwinner,sun8i-t153-mipi-dsi
+               - allwinner,sun50i-a64-mipi-dsi
+ 
+     then:
+-- 
+2.34.1
+

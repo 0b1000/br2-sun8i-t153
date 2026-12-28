@@ -1,0 +1,62 @@
+From 581268a43f6a49e1d7ab45366d1607888335b68a Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 01:30:28 +0800
+Subject: [PATCH 39/60] ARM: dts: sunxi: t153: add thermal-zones for CPU and
+ DDR
+
+Wire the existing two-channel sun8i-t153-ths sensor into cpu-thermal
+(sensor 0, 120 C critical) and ddr-thermal (sensor 1, 110 C critical)
+thermal zones so temperatures are exposed via thermal/hwmon sysfs with
+critical over-temperature shutdown protection.
+
+Because sun8i_t153_ths runs with no_irq = true, configure a 1000 ms
+polling-delay on both zones. Omit passive trips and cooling-maps until
+a CPU cooling device (DVFS) is supported.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ arch/arm/boot/dts/allwinner/sun8i-t153.dtsi | 30 +++++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+index e132a352d..c86b1f754 100644
+--- a/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
++++ b/arch/arm/boot/dts/allwinner/sun8i-t153.dtsi
+@@ -1022,4 +1022,34 @@ r_pio: pinctrl@7096500 {
+ 			#interrupt-cells = <3>;
+ 		};
+ 	};
++
++	thermal-zones {
++		cpu-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <1000>;
++			thermal-sensors = <&ths 0>;
++
++			trips {
++				cpu_crit: cpu-crit {
++					temperature = <120000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++		};
++
++		ddr-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <1000>;
++			thermal-sensors = <&ths 1>;
++
++			trips {
++				ddr_crit: ddr-crit {
++					temperature = <110000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++		};
++	};
+ };
+-- 
+2.34.1
+

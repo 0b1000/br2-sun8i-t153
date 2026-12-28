@@ -1,0 +1,274 @@
+From 7eeed852a8b43dd41ba0ebf6a6c810763fe5e0d8 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 14:42:42 +0800
+Subject: [PATCH 59/60] drm/xfz1986: pace frame sends with hrtimer instead of
+ delayed_work
+
+With CONFIG_HZ=100 (10 ms jiffies), usecs_to_jiffies() rounds the 33.3 ms
+
+interval for 30 fps displays up to 40 ms (25 fps) and msecs_to_jiffies(2)
+
+URB-busy retries up to 10 ms, causing visible judder.
+
+Replace struct delayed_work with an hrtimer plus work_struct so frame
+
+pacing and 2 ms URB retries fire at sub-millisecond precision. Keep
+
+scheduling under shadow_lock and cancel the hrtimer before
+
+cancel_work_sync() in disable/disconnect/suspend/release paths.
+---
+ drivers/gpu/drm/xfz1986/xfz1986.h     |  4 +-
+ drivers/gpu/drm/xfz1986/xfz1986_drv.c | 92 +++++++++++++++------------
+ 2 files changed, 56 insertions(+), 40 deletions(-)
+
+diff --git a/drivers/gpu/drm/xfz1986/xfz1986.h b/drivers/gpu/drm/xfz1986/xfz1986.h
+index c3c8aaeec..9b9038904 100644
+--- a/drivers/gpu/drm/xfz1986/xfz1986.h
++++ b/drivers/gpu/drm/xfz1986/xfz1986.h
+@@ -2,6 +2,7 @@
+ #ifndef __XFZ1986_H__
+ #define __XFZ1986_H__
+ 
++#include <linux/hrtimer.h>
+ #include <linux/ktime.h>
+ #include <linux/list.h>
+ #include <linux/mutex.h>
+@@ -91,7 +92,8 @@ struct xfz1986_device {
+ 	bool display_enabled;
+ 	ktime_t last_send;
+ 
+-	struct delayed_work work;
++	struct hrtimer frame_timer;
++	struct work_struct work;
+ };
+ 
+ static inline struct xfz1986_device *to_xfz1986_device(struct drm_device *drm)
+diff --git a/drivers/gpu/drm/xfz1986/xfz1986_drv.c b/drivers/gpu/drm/xfz1986/xfz1986_drv.c
+index 0ba1d798c..72da29f5e 100644
+--- a/drivers/gpu/drm/xfz1986/xfz1986_drv.c
++++ b/drivers/gpu/drm/xfz1986/xfz1986_drv.c
+@@ -5,7 +5,7 @@
+ 
+ #include <linux/dma-mapping.h>
+ #include <linux/iosys-map.h>
+-#include <linux/jiffies.h>
++#include <linux/hrtimer.h>
+ #include <linux/ktime.h>
+ #include <linux/math64.h>
+ #include <linux/minmax.h>
+@@ -82,11 +82,12 @@ static void xfz1986_encode_rgb888(const u8 *src, unsigned int src_pitch,
+ 	*out_len = (size_t)(p - dst);
+ }
+ 
+-static unsigned long xfz1986_frame_delay_jiffies(struct xfz1986_device *xdev)
++#define XFZ1986_URB_RETRY_NS	(2 * NSEC_PER_MSEC)
++
++static s64 xfz1986_frame_delay_ns(struct xfz1986_device *xdev)
+ {
+ 	s64 interval_ns = div_u64(NSEC_PER_SEC, xdev->caps.fps);
+ 	s64 elapsed_ns;
+-	s64 remain_ns;
+ 
+ 	if (!ktime_to_ns(xdev->last_send))
+ 		return 0;
+@@ -95,16 +96,44 @@ static unsigned long xfz1986_frame_delay_jiffies(struct xfz1986_device *xdev)
+ 	if (elapsed_ns >= interval_ns)
+ 		return 0;
+ 
+-	remain_ns = interval_ns - elapsed_ns;
+-	return usecs_to_jiffies(DIV_ROUND_UP_ULL(remain_ns, NSEC_PER_USEC));
++	return interval_ns - elapsed_ns;
++}
++
++static void xfz1986_schedule_frame(struct xfz1986_device *xdev, s64 delay_ns)
++{
++	lockdep_assert_held(&xdev->shadow_lock);
++
++	if (delay_ns <= 0) {
++		hrtimer_try_to_cancel(&xdev->frame_timer);
++		schedule_work(&xdev->work);
++		return;
++	}
++
++	hrtimer_start(&xdev->frame_timer, ns_to_ktime(delay_ns),
++		      HRTIMER_MODE_REL);
++}
++
++static void xfz1986_cancel_frame_work(struct xfz1986_device *xdev)
++{
++	hrtimer_cancel(&xdev->frame_timer);
++	cancel_work_sync(&xdev->work);
++}
++
++static enum hrtimer_restart xfz1986_frame_timer_cb(struct hrtimer *timer)
++{
++	struct xfz1986_device *xdev =
++		container_of(timer, struct xfz1986_device, frame_timer);
++
++	schedule_work(&xdev->work);
++	return HRTIMER_NORESTART;
+ }
+ 
+ static void xfz1986_frame_work(struct work_struct *work)
+ {
+ 	struct xfz1986_device *xdev =
+-		container_of(work, struct xfz1986_device, work.work);
++		container_of(work, struct xfz1986_device, work);
+ 	struct xfz1986_urb_ctx *uctx;
+-	unsigned long delay;
++	s64 delay_ns;
+ 	size_t payload_len = 0;
+ 	u8 wire_type;
+ 	int idx, ret = 0;
+@@ -118,17 +147,17 @@ static void xfz1986_frame_work(struct work_struct *work)
+ 		goto out_exit;
+ 	}
+ 
+-	delay = xfz1986_frame_delay_jiffies(xdev);
+-	if (delay) {
++	delay_ns = xfz1986_frame_delay_ns(xdev);
++	if (delay_ns > 0) {
++		xfz1986_schedule_frame(xdev, delay_ns);
+ 		mutex_unlock(&xdev->shadow_lock);
+-		schedule_delayed_work(&xdev->work, delay);
+ 		goto out_exit;
+ 	}
+ 
+ 	uctx = xfz1986_urb_acquire(xdev);
+ 	if (!uctx) {
++		xfz1986_schedule_frame(xdev, XFZ1986_URB_RETRY_NS);
+ 		mutex_unlock(&xdev->shadow_lock);
+-		schedule_delayed_work(&xdev->work, msecs_to_jiffies(2));
+ 		goto out_exit;
+ 	}
+ 
+@@ -216,9 +245,7 @@ static void xfz1986_plane_atomic_update(struct drm_plane *plane,
+ 	struct drm_framebuffer *fb = new_state->fb;
+ 	struct drm_atomic_helper_damage_iter iter;
+ 	struct drm_rect damage;
+-	unsigned long delay = 0;
+ 	bool updated = false;
+-	bool schedule = false;
+ 	int src_x, src_y;
+ 	int idx, ret;
+ 
+@@ -286,16 +313,12 @@ static void xfz1986_plane_atomic_update(struct drm_plane *plane,
+ 
+ 	if (updated) {
+ 		xdev->shadow_dirty = true;
+-		if (xdev->display_enabled) {
+-			delay = xfz1986_frame_delay_jiffies(xdev);
+-			schedule = true;
+-		}
++		if (xdev->display_enabled)
++			xfz1986_schedule_frame(xdev,
++					       xfz1986_frame_delay_ns(xdev));
+ 	}
+ 	mutex_unlock(&xdev->shadow_lock);
+ 
+-	if (schedule)
+-		schedule_delayed_work(&xdev->work, delay);
+-
+ out_end_cpu:
+ 	drm_gem_fb_end_cpu_access(fb, DMA_FROM_DEVICE);
+ out_exit:
+@@ -306,8 +329,6 @@ static void xfz1986_crtc_atomic_enable(struct drm_crtc *crtc,
+ 				       struct drm_atomic_commit *state)
+ {
+ 	struct xfz1986_device *xdev = to_xfz1986_device(crtc->dev);
+-	unsigned long delay = 0;
+-	bool schedule = false;
+ 	int idx;
+ 
+ 	if (!drm_dev_enter(&xdev->drm, &idx))
+@@ -315,15 +336,10 @@ static void xfz1986_crtc_atomic_enable(struct drm_crtc *crtc,
+ 
+ 	mutex_lock(&xdev->shadow_lock);
+ 	xdev->display_enabled = true;
+-	if (xdev->shadow_dirty) {
+-		delay = xfz1986_frame_delay_jiffies(xdev);
+-		schedule = true;
+-	}
++	if (xdev->shadow_dirty)
++		xfz1986_schedule_frame(xdev, xfz1986_frame_delay_ns(xdev));
+ 	mutex_unlock(&xdev->shadow_lock);
+ 
+-	if (schedule)
+-		schedule_delayed_work(&xdev->work, delay);
+-
+ 	drm_dev_exit(idx);
+ }
+ 
+@@ -341,7 +357,7 @@ static void xfz1986_crtc_atomic_disable(struct drm_crtc *crtc,
+ 	xdev->shadow_dirty = false;
+ 	mutex_unlock(&xdev->shadow_lock);
+ 
+-	cancel_delayed_work_sync(&xdev->work);
++	xfz1986_cancel_frame_work(xdev);
+ 
+ 	drm_dev_exit(idx);
+ }
+@@ -440,7 +456,7 @@ static void xfz1986_release_resources(void *data)
+ {
+ 	struct xfz1986_device *xdev = data;
+ 
+-	cancel_delayed_work_sync(&xdev->work);
++	xfz1986_cancel_frame_work(xdev);
+ 	usb_kill_anchored_urbs(&xdev->submitted);
+ 	xfz1986_urbs_free(xdev);
+ 
+@@ -568,7 +584,9 @@ static int xfz1986_probe(struct usb_interface *intf,
+ 	init_usb_anchor(&xdev->submitted);
+ 	spin_lock_init(&xdev->urb_lock);
+ 	INIT_LIST_HEAD(&xdev->free_urbs);
+-	INIT_DELAYED_WORK(&xdev->work, xfz1986_frame_work);
++	hrtimer_setup(&xdev->frame_timer, xfz1986_frame_timer_cb,
++		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
++	INIT_WORK(&xdev->work, xfz1986_frame_work);
+ 
+ 	ret = drmm_mutex_init(drm, &xdev->shadow_lock);
+ 	if (ret)
+@@ -668,7 +686,7 @@ static void xfz1986_disconnect(struct usb_interface *intf)
+ 
+ 	drm_dev_unplug(drm);
+ 	drm_atomic_helper_shutdown(drm);
+-	cancel_delayed_work_sync(&xdev->work);
++	xfz1986_cancel_frame_work(xdev);
+ 	usb_kill_anchored_urbs(&xdev->submitted);
+ 	xfz1986_urbs_free(xdev);
+ }
+@@ -679,7 +697,7 @@ static int xfz1986_suspend(struct usb_interface *intf, pm_message_t message)
+ 	int ret;
+ 
+ 	ret = drm_mode_config_helper_suspend(&xdev->drm);
+-	cancel_delayed_work_sync(&xdev->work);
++	xfz1986_cancel_frame_work(xdev);
+ 	usb_kill_anchored_urbs(&xdev->submitted);
+ 
+ 	return ret;
+@@ -688,20 +706,16 @@ static int xfz1986_suspend(struct usb_interface *intf, pm_message_t message)
+ static int xfz1986_resume(struct usb_interface *intf)
+ {
+ 	struct xfz1986_device *xdev = usb_get_intfdata(intf);
+-	bool schedule = false;
+ 
+ 	drm_mode_config_helper_resume(&xdev->drm);
+ 
+ 	mutex_lock(&xdev->shadow_lock);
+ 	if (xdev->display_enabled && xdev->shadow_buf) {
+ 		xdev->shadow_dirty = true;
+-		schedule = true;
++		xfz1986_schedule_frame(xdev, 0);
+ 	}
+ 	mutex_unlock(&xdev->shadow_lock);
+ 
+-	if (schedule)
+-		schedule_delayed_work(&xdev->work, 0);
+-
+ 	return 0;
+ }
+ 
+-- 
+2.34.1
+
