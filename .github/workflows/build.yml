@@ -1,0 +1,217 @@
+name: Buildroot Release
+
+on:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to create or update (defaults to Buildroot baseline)'
+        required: false
+        default: '2026.08.3'
+
+permissions:
+  contents: write
+  packages: read
+
+env:
+  BR_VERSION: '2026.08.3'
+  DEFCONFIG: 'alientek_atk_dlt153s_defconfig'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout br2-sun8i-t153
+        uses: actions/checkout@v7
+        with:
+          path: br2-ext
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            TAG="${REF_NAME}"
+          else
+            TAG="${BR_VERSION}"
+          fi
+          LINUX_VER="$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\([^"]*\)"/\1/p' "br2-ext/configs/${DEFCONFIG}")"
+          UBOOT_VER="$(sed -n 's/^BR2_TARGET_UBOOT_CUSTOM_VERSION_VALUE="\([^"]*\)"/\1/p' "br2-ext/configs/${DEFCONFIG}")"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "linux_ver=${LINUX_VER}" >> "${GITHUB_OUTPUT}"
+          echo "uboot_ver=${UBOOT_VER}" >> "${GITHUB_OUTPUT}"
+          echo "Release tag: ${TAG} (Buildroot ${BR_VERSION}, Linux v${LINUX_VER}, U-Boot v${UBOOT_VER})"
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Checkout upstream Buildroot
+        run: |
+          git clone --depth=1 --branch "${BR_VERSION}" https://github.com/buildroot/buildroot.git buildroot
+
+      - name: Restore Buildroot download cache
+        uses: actions/cache@v6
+        with:
+          path: dl
+          key: br2-dl-${{ env.BR_VERSION }}-${{ hashFiles('br2-ext/configs/alientek_atk_dlt153s_defconfig', 'br2-ext/package/esp-hosted-linux/*') }}
+          restore-keys: |
+            br2-dl-${{ env.BR_VERSION }}-
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull or build Docker image
+        id: image
+        run: |
+          IMAGE="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]'):latest"
+          if docker pull "${IMAGE}"; then
+            echo "Pulled prebuilt image: ${IMAGE}"
+          else
+            echo "Prebuilt image not found; building locally from br2-ext/Dockerfile"
+            docker build \
+              --build-arg UID="$(id -u)" \
+              --build-arg GID="$(id -g)" \
+              -t "${IMAGE}" \
+              br2-ext
+          fi
+          echo "name=${IMAGE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build Buildroot images
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          mkdir -p out dl
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e DEFCONFIG="${DEFCONFIG}" \
+            -v "${GITHUB_WORKSPACE}/br2-ext:/work/br2-ext:ro" \
+            -v "${GITHUB_WORKSPACE}/buildroot:/work/buildroot:ro" \
+            -v "${GITHUB_WORKSPACE}/out:/work/out" \
+            -v "${GITHUB_WORKSPACE}/dl:/work/dl" \
+            "${IMAGE}" bash -lc '
+              set -euo pipefail
+              make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl "${DEFCONFIG}"
+              make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl BR2_JLEVEL="$(nproc)"
+            '
+
+      - name: Stage release artifacts and checksums
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          rm -rf release stage
+          mkdir -p release "stage/atk-dlt153s-spinand-${TAG}" "stage/atk-dlt153s-ramboot-${TAG}"
+          IMG="out/images"
+
+          # 1. SPI-NAND bundle (standalone xfel / online ubiupdatevol)
+          for f in sunxi-spl.bin u-boot-sunxi-with-spl.fit.fit rootfs.ubi boot.itb rootfs.ubifs; do
+            cp -f "${IMG}/${f}" "stage/atk-dlt153s-spinand-${TAG}/${f}"
+          done
+          (cd "stage/atk-dlt153s-spinand-${TAG}" && sha256sum -- * > SHA256SUMS)
+          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-spinand-${TAG}.tar.xz" "atk-dlt153s-spinand-${TAG}"
+
+          # 2. TF / SD card raw image (directly pipeable into dd)
+          xz -T0 -6 -c "${IMG}/sdcard.img" > "release/atk-dlt153s-sdcard-${TAG}.img.xz"
+
+          # 3. RAM boot / PXE bundle
+          for f in u-boot.bin zImage sun8i-t153-atk-dlt153s.dtb sun8i-t153-atk-dlt153s-esp-hosted-spi.dtbo rootfs.cpio.gz; do
+            cp -f "${IMG}/${f}" "stage/atk-dlt153s-ramboot-${TAG}/${f}"
+          done
+          (cd "stage/atk-dlt153s-ramboot-${TAG}" && sha256sum -- * > SHA256SUMS)
+          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-ramboot-${TAG}.tar.xz" "atk-dlt153s-ramboot-${TAG}"
+
+          (cd release && sha256sum -- * > SHA256SUMS)
+          rm -rf stage
+          ls -lh release/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          LINUX_VER: ${{ steps.meta.outputs.linux_ver }}
+          UBOOT_VER: ${{ steps.meta.outputs.uboot_ver }}
+        run: |
+          NOTES="$(mktemp)"
+          cat <<EOF > "${NOTES}"
+          Mainline Buildroot images for **Alientek ATK-DLT153S (\`sun8i-t153\`)**.
+
+          - **Buildroot**: \`${BR_VERSION}\`
+          - **Linux**: \`v${LINUX_VER}\`
+          - **U-Boot**: \`v${UBOOT_VER}\`
+          - **Defconfig**: \`${DEFCONFIG}\`
+          - **Commit**: \`${GITHUB_SHA}\`
+
+          ### Release Assets (verified by \`SHA256SUMS\`)
+
+          - **\`atk-dlt153s-spinand-${TAG}.tar.xz\`** — SPI-NAND (\`GD5F4GM8UEYIG\`, 4 partitions): \`sunxi-spl.bin\` (\`mtd0\`), \`u-boot-sunxi-with-spl.fit.fit\` (\`mtd1\`), \`rootfs.ubi\` (\`mtd3\`), \`boot.itb\`, \`rootfs.ubifs\`, and inner \`SHA256SUMS\`
+          - **\`atk-dlt153s-sdcard-${TAG}.img.xz\`** — TF / SD card image (\`u-boot-sunxi-with-spl.bin\` + pure-ext4 \`boot.ext4\` + \`rootfs.ext4\`)
+          - **\`atk-dlt153s-ramboot-${TAG}.tar.xz\`** — RAM boot / PXE files: \`u-boot.bin\`, \`zImage\`, \`sun8i-t153-atk-dlt153s.dtb\`, \`sun8i-t153-atk-dlt153s-esp-hosted-spi.dtbo\`, \`rootfs.cpio.gz\`, and inner \`SHA256SUMS\`
+
+          ### Usage
+
+          Verify downloaded archives:
+
+          \`\`\`bash
+          sha256sum -c SHA256SUMS
+          \`\`\`
+
+          - **TF / SD Card** (replace \`/dev/sdX\` with your card device):
+            \`\`\`bash
+            xz -dc atk-dlt153s-sdcard-${TAG}.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            \`\`\`
+          - **SPI-NAND** — standalone \`xfel\` (**cold power-on FEL only**; raw \`xfel spinand write\` does not skip factory bad blocks):
+            \`\`\`bash
+            tar -xf atk-dlt153s-spinand-${TAG}.tar.xz && cd atk-dlt153s-spinand-${TAG}
+            sha256sum -c SHA256SUMS
+            xfel spinand erase 0x0 0x40000
+            xfel spinand write 0x0 sunxi-spl.bin
+            xfel spinand write 0x20000 sunxi-spl.bin
+            xfel spinand erase 0x40000 0x180000
+            xfel spinand write 0x40000 u-boot-sunxi-with-spl.fit.fit
+            xfel spinand erase 0x1c0000 0x40000
+            xfel spinand erase 0x200000 0x1fe00000
+            xfel spinand write 0x200000 rootfs.ubi
+            xfel reset
+            \`\`\`
+            To update only \`boot.itb\` from running Linux (keeps \`/data\`): \`ubiupdatevol /dev/ubi0_0 boot.itb\`. (With a \`manifest-sun8i-t153\` workspace, prefer \`./build.sh xfel flash all|boot|rootfs\` for warm FEL ECC and bad-block skipping.)
+          - **Safe RAM-only boot (\`xfel\`)**:
+            \`\`\`bash
+            tar -xf atk-dlt153s-ramboot-${TAG}.tar.xz && cd atk-dlt153s-ramboot-${TAG}
+            sha256sum -c SHA256SUMS
+            xfel ddr atk-dlt153s
+            xfel write 0x43500000 u-boot.bin
+            xfel write 0x46000000 zImage
+            xfel write 0x43000000 sun8i-t153-atk-dlt153s.dtb
+            xfel write 0x49000000 rootfs.cpio.gz
+            xfel exec 0x43500000
+            \`\`\`
+            Then run \`bootz 0x46000000 0x49000000:<rootfs.cpio.gz_hex_size> 0x43000000\` at the U-Boot prompt.
+
+          Full flashing and ECC notes: [\`docs/buildroot.md\`](https://github.com/0b1000/manifest-sun8i-t153/blob/main/docs/buildroot.md).
+          EOF
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --title "ATK-DLT153S Buildroot ${TAG}" --notes-file "${NOTES}"
+            gh release upload "${TAG}" release/* --clobber
+          else
+            gh release create "${TAG}" release/* \
+              --target "${GITHUB_SHA}" \
+              --title "ATK-DLT153S Buildroot ${TAG}" \
+              --notes-file "${NOTES}"
+          fi
+          rm -f "${NOTES}"
