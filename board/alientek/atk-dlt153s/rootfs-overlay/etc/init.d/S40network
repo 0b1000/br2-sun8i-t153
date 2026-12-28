@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# Start the network asynchronously so DHCP/PHY negotiation does not block boot.
+#
+
+# ifupdown needs the /run/network state directory
+mkdir -p /run/network
+
+case "$1" in
+  start)
+	printf "Starting network: "
+	/sbin/ifup lo
+	(/sbin/ifup -a) >/dev/null 2>&1 &
+	echo "OK"
+	;;
+  stop)
+	printf "Stopping network: "
+	/sbin/ifdown -a
+	[ $? = 0 ] && echo "OK" || echo "FAIL"
+	;;
+  restart|reload)
+	"$0" stop
+	"$0" start
+	;;
+  *)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+esac
+
+exit $?
