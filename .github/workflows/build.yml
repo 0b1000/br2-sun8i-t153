@@ -47,10 +47,12 @@ jobs:
           fi
           LINUX_VER="$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\([^"]*\)"/\1/p' "br2-ext/configs/${DEFCONFIG}")"
           UBOOT_VER="$(sed -n 's/^BR2_TARGET_UBOOT_CUSTOM_VERSION_VALUE="\([^"]*\)"/\1/p' "br2-ext/configs/${DEFCONFIG}")"
+          STAMP="$(date -u +%Y%m%d-%H%M)"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "stamp=${STAMP}" >> "${GITHUB_OUTPUT}"
           echo "linux_ver=${LINUX_VER}" >> "${GITHUB_OUTPUT}"
           echo "uboot_ver=${UBOOT_VER}" >> "${GITHUB_OUTPUT}"
-          echo "Release tag: ${TAG} (Buildroot ${BR_VERSION}, Linux v${LINUX_VER}, U-Boot v${UBOOT_VER})"
+          echo "Release tag: ${TAG}, stamp: ${STAMP} (Buildroot ${BR_VERSION}, Linux v${LINUX_VER}, U-Boot v${UBOOT_VER})"
 
       - name: Free runner disk space
         run: |
@@ -114,29 +116,31 @@ jobs:
       - name: Stage release artifacts and checksums
         env:
           TAG: ${{ steps.meta.outputs.tag }}
+          STAMP: ${{ steps.meta.outputs.stamp }}
         run: |
           rm -rf release stage
-          mkdir -p release "stage/atk-dlt153s-spinand-${TAG}" "stage/atk-dlt153s-ramboot-${TAG}"
+          VER="${TAG}-${STAMP}"
+          mkdir -p release "stage/atk-dlt153s-spinand-${VER}" "stage/atk-dlt153s-ramboot-${VER}"
           IMG="out/images"
 
           # 1. SPI-NAND bundle (standalone xfel / online ubiupdatevol)
           for f in sunxi-spl.bin u-boot-sunxi-with-spl.fit.fit rootfs.ubi boot.itb rootfs.ubifs; do
-            cp -f "${IMG}/${f}" "stage/atk-dlt153s-spinand-${TAG}/${f}"
+            cp -f "${IMG}/${f}" "stage/atk-dlt153s-spinand-${VER}/${f}"
           done
-          (cd "stage/atk-dlt153s-spinand-${TAG}" && sha256sum -- * > SHA256SUMS)
-          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-spinand-${TAG}.tar.xz" "atk-dlt153s-spinand-${TAG}"
+          (cd "stage/atk-dlt153s-spinand-${VER}" && sha256sum -- * > SHA256SUMS)
+          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-spinand-${VER}.tar.xz" "atk-dlt153s-spinand-${VER}"
 
           # 2. TF / SD card raw image (directly pipeable into dd)
-          xz -T0 -6 -c "${IMG}/sdcard.img" > "release/atk-dlt153s-sdcard-${TAG}.img.xz"
+          xz -T0 -6 -c "${IMG}/sdcard.img" > "release/atk-dlt153s-sdcard-${VER}.img.xz"
 
           # 3. RAM boot / PXE bundle
           for f in u-boot.bin zImage sun8i-t153-atk-dlt153s.dtb sun8i-t153-atk-dlt153s-esp-hosted-spi.dtbo rootfs.cpio.gz; do
-            cp -f "${IMG}/${f}" "stage/atk-dlt153s-ramboot-${TAG}/${f}"
+            cp -f "${IMG}/${f}" "stage/atk-dlt153s-ramboot-${VER}/${f}"
           done
-          (cd "stage/atk-dlt153s-ramboot-${TAG}" && sha256sum -- * > SHA256SUMS)
-          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-ramboot-${TAG}.tar.xz" "atk-dlt153s-ramboot-${TAG}"
+          (cd "stage/atk-dlt153s-ramboot-${VER}" && sha256sum -- * > SHA256SUMS)
+          XZ_OPT="-T0 -6" tar -C stage -cJf "release/atk-dlt153s-ramboot-${VER}.tar.xz" "atk-dlt153s-ramboot-${VER}"
 
-          (cd release && sha256sum -- * > SHA256SUMS)
+          (cd release && sha256sum -- * > "SHA256SUMS-${VER}.txt")
           rm -rf stage
           ls -lh release/
 
@@ -144,9 +148,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
+          STAMP: ${{ steps.meta.outputs.stamp }}
           LINUX_VER: ${{ steps.meta.outputs.linux_ver }}
           UBOOT_VER: ${{ steps.meta.outputs.uboot_ver }}
         run: |
+          VER="${TAG}-${STAMP}"
           NOTES="$(mktemp)"
           cat <<EOF > "${NOTES}"
           Mainline Buildroot images for **Alientek ATK-DLT153S (\`sun8i-t153\`)**.
@@ -155,29 +161,29 @@ jobs:
           - **Linux**: \`v${LINUX_VER}\`
           - **U-Boot**: \`v${UBOOT_VER}\`
           - **Defconfig**: \`${DEFCONFIG}\`
-          - **Commit**: \`${GITHUB_SHA}\`
+          - **Build**: \`${STAMP}\` UTC (\`${GITHUB_SHA}\`)
 
-          ### Release Assets (verified by \`SHA256SUMS\`)
+          ### Release Assets (verified by \`SHA256SUMS-${VER}.txt\`)
 
-          - **\`atk-dlt153s-spinand-${TAG}.tar.xz\`** — SPI-NAND (\`GD5F4GM8UEYIG\`, 4 partitions): \`sunxi-spl.bin\` (\`mtd0\`), \`u-boot-sunxi-with-spl.fit.fit\` (\`mtd1\`), \`rootfs.ubi\` (\`mtd3\`), \`boot.itb\`, \`rootfs.ubifs\`, and inner \`SHA256SUMS\`
-          - **\`atk-dlt153s-sdcard-${TAG}.img.xz\`** — TF / SD card image (\`u-boot-sunxi-with-spl.bin\` + pure-ext4 \`boot.ext4\` + \`rootfs.ext4\`)
-          - **\`atk-dlt153s-ramboot-${TAG}.tar.xz\`** — RAM boot / PXE files: \`u-boot.bin\`, \`zImage\`, \`sun8i-t153-atk-dlt153s.dtb\`, \`sun8i-t153-atk-dlt153s-esp-hosted-spi.dtbo\`, \`rootfs.cpio.gz\`, and inner \`SHA256SUMS\`
+          - **\`atk-dlt153s-spinand-${VER}.tar.xz\`** — SPI-NAND (\`GD5F4GM8UEYIG\`, 4 partitions): \`sunxi-spl.bin\` (\`mtd0\`), \`u-boot-sunxi-with-spl.fit.fit\` (\`mtd1\`), \`rootfs.ubi\` (\`mtd3\`), \`boot.itb\`, \`rootfs.ubifs\`, and inner \`SHA256SUMS\`
+          - **\`atk-dlt153s-sdcard-${VER}.img.xz\`** — TF / SD card image (\`u-boot-sunxi-with-spl.bin\` + pure-ext4 \`boot.ext4\` + \`rootfs.ext4\`)
+          - **\`atk-dlt153s-ramboot-${VER}.tar.xz\`** — RAM boot / PXE files: \`u-boot.bin\`, \`zImage\`, \`sun8i-t153-atk-dlt153s.dtb\`, \`sun8i-t153-atk-dlt153s-esp-hosted-spi.dtbo\`, \`rootfs.cpio.gz\`, and inner \`SHA256SUMS\`
 
           ### Usage
 
           Verify downloaded archives:
 
           \`\`\`bash
-          sha256sum -c SHA256SUMS
+          sha256sum -c SHA256SUMS-${VER}.txt
           \`\`\`
 
           - **TF / SD Card** (replace \`/dev/sdX\` with your card device):
             \`\`\`bash
-            xz -dc atk-dlt153s-sdcard-${TAG}.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+            xz -dc atk-dlt153s-sdcard-${VER}.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
             \`\`\`
           - **SPI-NAND** — standalone \`xfel\` (**cold power-on FEL only**; raw \`xfel spinand write\` does not skip factory bad blocks):
             \`\`\`bash
-            tar -xf atk-dlt153s-spinand-${TAG}.tar.xz && cd atk-dlt153s-spinand-${TAG}
+            tar -xf atk-dlt153s-spinand-${VER}.tar.xz && cd atk-dlt153s-spinand-${VER}
             sha256sum -c SHA256SUMS
             xfel spinand erase 0x0 0x40000
             xfel spinand write 0x0 sunxi-spl.bin
@@ -192,7 +198,7 @@ jobs:
             To update only \`boot.itb\` from running Linux (keeps \`/data\`): \`ubiupdatevol /dev/ubi0_0 boot.itb\`. (With a \`manifest-sun8i-t153\` workspace, prefer \`./build.sh xfel flash all|boot|rootfs\` for warm FEL ECC and bad-block skipping.)
           - **Safe RAM-only boot (\`xfel\`)**:
             \`\`\`bash
-            tar -xf atk-dlt153s-ramboot-${TAG}.tar.xz && cd atk-dlt153s-ramboot-${TAG}
+            tar -xf atk-dlt153s-ramboot-${VER}.tar.xz && cd atk-dlt153s-ramboot-${VER}
             sha256sum -c SHA256SUMS
             xfel ddr atk-dlt153s
             xfel write 0x43500000 u-boot.bin

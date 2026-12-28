@@ -12,26 +12,26 @@ Full build modes (`local.mk` and reproducible tarball+patches), image descriptio
 
 ## Using Release Images
 
-Each [GitHub Release](https://github.com/0b1000/buildroot-sun8i-t153/releases) (e.g. `2026.08.3`) provides 4 files:
+Each [GitHub Release](https://github.com/0b1000/buildroot-sun8i-t153/releases) (e.g. `2026.08.3`) provides 4 timestamped files per build (`<ver>` = `<tag>-<YYYYMMDD-HHMM>` UTC):
 
-- `atk-dlt153s-spinand-<tag>.tar.xz` — SPI-NAND images (`sunxi-spl.bin`, `u-boot-sunxi-with-spl.fit.fit`, `rootfs.ubi`, `boot.itb`, `rootfs.ubifs`, inner `SHA256SUMS`)
-- `atk-dlt153s-sdcard-<tag>.img.xz` — TF / SD card image (`u-boot-sunxi-with-spl.bin` + pure-ext4 `boot.ext4` + `rootfs.ext4`)
-- `atk-dlt153s-ramboot-<tag>.tar.xz` — RAM boot / PXE files (`u-boot.bin`, `zImage`, `.dtb`, `.dtbo`, `rootfs.cpio.gz`, inner `SHA256SUMS`)
-- `SHA256SUMS` — checksums for the 3 archives above
+- `atk-dlt153s-spinand-<ver>.tar.xz` — SPI-NAND images (`sunxi-spl.bin`, `u-boot-sunxi-with-spl.fit.fit`, `rootfs.ubi`, `boot.itb`, `rootfs.ubifs`, inner `SHA256SUMS`)
+- `atk-dlt153s-sdcard-<ver>.img.xz` — TF / SD card image (`u-boot-sunxi-with-spl.bin` + pure-ext4 `boot.ext4` + `rootfs.ext4`)
+- `atk-dlt153s-ramboot-<ver>.tar.xz` — RAM boot / PXE files (`u-boot.bin`, `zImage`, `.dtb`, `.dtbo`, `rootfs.cpio.gz`, inner `SHA256SUMS`)
+- `SHA256SUMS-<ver>.txt` — checksums for the 3 archives above
 
 Verify downloaded archives:
 
 ```bash
-sha256sum -c SHA256SUMS
+sha256sum -c SHA256SUMS-<ver>.txt
 ```
 
 - **TF / SD Card** (replace `/dev/sdX` with your card device):
   ```bash
-  xz -dc atk-dlt153s-sdcard-<tag>.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+  xz -dc atk-dlt153s-sdcard-<ver>.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
   ```
 - **SPI-NAND (`GD5F4GM8UEYIG`, 4 partitions)** — standalone `xfel` commands (requires **cold power-on FEL**; raw `xfel spinand write` does not skip factory bad blocks):
   ```bash
-  tar -xf atk-dlt153s-spinand-<tag>.tar.xz && cd atk-dlt153s-spinand-<tag>
+  tar -xf atk-dlt153s-spinand-<ver>.tar.xz && cd atk-dlt153s-spinand-<ver>
   sha256sum -c SHA256SUMS
 
   # mtd0 (spl): write two redundant copies at 0x0 and 0x20000
@@ -56,7 +56,7 @@ sha256sum -c SHA256SUMS
   - If you have the `manifest-sun8i-t153` workspace, prefer `./build.sh xfel flash all|boot|rootfs` (supports warm FEL ECC and bad-block skipping).
 - **Safe RAM-only boot (`xfel`)**:
   ```bash
-  tar -xf atk-dlt153s-ramboot-<tag>.tar.xz && cd atk-dlt153s-ramboot-<tag>
+  tar -xf atk-dlt153s-ramboot-<ver>.tar.xz && cd atk-dlt153s-ramboot-<ver>
   sha256sum -c SHA256SUMS
   xfel ddr atk-dlt153s
   xfel write 0x43500000 u-boot.bin
