@@ -1,14 +1,14 @@
 # Buildroot build environment for Allwinner T153 (ATK-DLT153S).
 #
 # Local usage (from repo root, reproducible tarball + patches mode):
-#   docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t br2-sun8i-t153 .
+#   docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t buildroot-sun8i-t153 .
 #   mkdir -p output dl
 #   docker run --rm \
 #     -v "$PWD:/work/br2-ext:ro" \
 #     -v "$PWD/../buildroot-2026.08:/work/buildroot:ro" \
 #     -v "$PWD/output:/work/out" \
 #     -v "$PWD/dl:/work/dl" \
-#     br2-sun8i-t153 bash -lc \
+#     buildroot-sun8i-t153 bash -lc \
 #       'make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl alientek_atk_dlt153s_defconfig && \
 #        make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl BR2_JLEVEL=$(nproc)'
 

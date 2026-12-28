@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 120
 
     steps:
-      - name: Checkout br2-sun8i-t153
+      - name: Checkout buildroot-sun8i-t153
         uses: actions/checkout@v7
         with:
           path: br2-ext

@@ -1,4 +1,4 @@
-# br2-sun8i-t153
+# buildroot-sun8i-t153
 
 Upstream Buildroot `2026.08.3` `br2-external` tree for **Allwinner T153 (`sun8i-t153`) / Alientek ATK-DLT153S** (`alientek_atk_dlt153s_defconfig`).
 
@@ -12,7 +12,7 @@ Full build modes (`local.mk` and reproducible tarball+patches), image descriptio
 
 ## Using Release Images
 
-Each [GitHub Release](https://github.com/0b1000/br2-sun8i-t153/releases) (e.g. `2026.08.3`) provides 4 files:
+Each [GitHub Release](https://github.com/0b1000/buildroot-sun8i-t153/releases) (e.g. `2026.08.3`) provides 4 files:
 
 - `atk-dlt153s-spinand-<tag>.tar.xz` — SPI-NAND images (`sunxi-spl.bin`, `u-boot-sunxi-with-spl.fit.fit`, `rootfs.ubi`, `boot.itb`, `rootfs.ubifs`, inner `SHA256SUMS`)
 - `atk-dlt153s-sdcard-<tag>.img.xz` — TF / SD card image (`u-boot-sunxi-with-spl.bin` + pure-ext4 `boot.ext4` + `rootfs.ext4`)
@@ -72,11 +72,11 @@ sha256sum -c SHA256SUMS
 
 - **Pull prebuilt image (GHCR)** (updated automatically by `.github/workflows/docker.yml` when `Dockerfile` changes):
   ```bash
-  docker pull ghcr.io/0b1000/br2-sun8i-t153:latest
+  docker pull ghcr.io/0b1000/buildroot-sun8i-t153:latest
   ```
 - **Or build image locally** (tag it the same name, or swap the image name below):
   ```bash
-  docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t ghcr.io/0b1000/br2-sun8i-t153:latest .
+  docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t ghcr.io/0b1000/buildroot-sun8i-t153:latest .
   ```
 - **Run Buildroot in Docker** (tarball + patches mode; clone upstream Buildroot `2026.08.3` into `../buildroot-2026.08`):
   ```bash
@@ -86,7 +86,7 @@ sha256sum -c SHA256SUMS
     -v "$PWD/../buildroot-2026.08:/work/buildroot:ro" \
     -v "$PWD/output:/work/out" \
     -v "$PWD/dl:/work/dl" \
-    ghcr.io/0b1000/br2-sun8i-t153:latest bash -lc '
+    ghcr.io/0b1000/buildroot-sun8i-t153:latest bash -lc '
       make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl alientek_atk_dlt153s_defconfig &&
       make -C /work/buildroot O=/work/out BR2_EXTERNAL=/work/br2-ext BR2_DL_DIR=/work/dl BR2_JLEVEL="$(nproc)"
     '
