@@ -41,7 +41,7 @@ if [ -n "${BR2_SUN8I_T153_E907_FW:-}" ]; then
 	install -D -m 0644 "${BR2_SUN8I_T153_E907_FW}" "${TARGET_DIR}/lib/firmware/amp_rv0.bin"
 	echo "post-build: installed E907 firmware from ${BR2_SUN8I_T153_E907_FW}"
 else
-	E907_FW="${BOARD_DIR}/../../../../out/amp_rv0.bin"
+	E907_FW="${BOARD_DIR}/../../../../../out/amp_rv0.bin"
 	if [ -f "${E907_FW}" ]; then
 		install -D -m 0644 "${E907_FW}" "${TARGET_DIR}/lib/firmware/amp_rv0.bin"
 		echo "post-build: installed E907 firmware from ${E907_FW}"

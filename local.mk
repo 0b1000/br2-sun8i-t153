@@ -3,5 +3,5 @@
 # Omit BR2_PACKAGE_OVERRIDE_FILE to build reproducibly from upstream tarballs
 # plus board/alientek/atk-dlt153s/patches/{linux,uboot}/.
 
-LINUX_OVERRIDE_SRCDIR ?= $(BR2_EXTERNAL_SUN8I_T153_PATH)/../linux-7.3
-UBOOT_OVERRIDE_SRCDIR ?= $(BR2_EXTERNAL_SUN8I_T153_PATH)/../u-boot-2026.10
+LINUX_OVERRIDE_SRCDIR ?= $(BR2_EXTERNAL_SUN8I_T153_PATH)/../../src/linux
+UBOOT_OVERRIDE_SRCDIR ?= $(BR2_EXTERNAL_SUN8I_T153_PATH)/../../src/u-boot
