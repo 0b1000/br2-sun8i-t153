@@ -1,0 +1,29 @@
+comment "esp-hosted-linux needs a Linux kernel to be built"
+	depends on !BR2_LINUX_KERNEL
+
+config BR2_PACKAGE_ESP_HOSTED_LINUX
+	bool "esp-hosted-linux"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Build and install the Espressif esp-hosted-linux FullMAC
+	  kernel module for ESP32/C2/C3/C5/C6/S2/S3 wireless
+	  coprocessors over SPI, SDIO, or USB.
+
+if BR2_PACKAGE_ESP_HOSTED_LINUX
+
+choice
+	prompt "HW interface"
+	default BR2_PACKAGE_ESP_HOSTED_LINUX_SPI
+
+config BR2_PACKAGE_ESP_HOSTED_LINUX_SPI
+	bool "SPI (esp32_spi.ko)"
+
+config BR2_PACKAGE_ESP_HOSTED_LINUX_SDIO
+	bool "SDIO (esp32_sdio.ko)"
+
+config BR2_PACKAGE_ESP_HOSTED_LINUX_HOSTED
+	bool "Unified (esp_hosted.ko)"
+
+endchoice
+
+endif

@@ -1,0 +1,38 @@
+################################################################################
+#
+# esp-hosted-linux
+#
+################################################################################
+
+ESP_HOSTED_LINUX_VERSION = 487f12718e408b83b8f2f1d562c04b76c93a240a
+ESP_HOSTED_LINUX_SITE = $(call github,espressif,esp-hosted-linux,$(ESP_HOSTED_LINUX_VERSION))
+ESP_HOSTED_LINUX_DEPENDENCIES = linux
+ESP_HOSTED_LINUX_LICENSE = GPL-2.0
+ESP_HOSTED_LINUX_LICENSE_FILES = host/LICENSE
+ESP_HOSTED_LINUX_MODULE_SUBDIRS = host
+
+define ESP_HOSTED_LINUX_LINUX_CONFIG_FIXUPS
+	$(call KCONFIG_ENABLE_OPT,CONFIG_NET)
+	$(call KCONFIG_ENABLE_OPT,CONFIG_WIRELESS)
+	$(call KCONFIG_ENABLE_OPT,CONFIG_CFG80211)
+	$(call KCONFIG_ENABLE_OPT,CONFIG_BT)
+	$(if $(BR2_PACKAGE_ESP_HOSTED_LINUX_SPI),
+		$(call KCONFIG_ENABLE_OPT,CONFIG_SPI))
+	$(if $(BR2_PACKAGE_ESP_HOSTED_LINUX_SDIO),
+		$(call KCONFIG_ENABLE_OPT,CONFIG_MMC))
+	$(if $(BR2_PACKAGE_ESP_HOSTED_LINUX_HOSTED),
+		$(call KCONFIG_ENABLE_OPT,CONFIG_SPI)
+		$(call KCONFIG_ENABLE_OPT,CONFIG_MMC)
+		$(call KCONFIG_ENABLE_OPT,CONFIG_USB))
+endef
+
+ifeq ($(BR2_PACKAGE_ESP_HOSTED_LINUX_SPI),y)
+ESP_HOSTED_LINUX_MODULE_MAKE_OPTS = target=spi
+else ifeq ($(BR2_PACKAGE_ESP_HOSTED_LINUX_SDIO),y)
+ESP_HOSTED_LINUX_MODULE_MAKE_OPTS = target=sdio
+else
+ESP_HOSTED_LINUX_MODULE_MAKE_OPTS = target=hosted
+endif
+
+$(eval $(kernel-module))
+$(eval $(generic-package))

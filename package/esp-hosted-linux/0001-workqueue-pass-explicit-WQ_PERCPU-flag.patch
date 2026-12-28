@@ -1,0 +1,94 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 0b1000 <14858335+0b1000@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 00:19:00 +0800
+Subject: [PATCH] host: avoid deprecated workqueue API warnings on Linux 7.0+
+
+Linux 7.0+ requires alloc_workqueue() callers to pass either WQ_PERCPU
+or WQ_UNBOUND explicitly (otherwise WARN_ONCE sets TAINT_WARN) and warns
+when work is enqueued on deprecated system_wq.
+
+Define ESP_WQ_PERCPU and ESP_SYSTEM_PERCPU_WQ in esp_kernel_port.h and
+update all alloc_workqueue() and mod_delayed_work(system_wq, ...) sites
+so older kernels keep building and running unchanged.
+
+Signed-off-by: 0b1000 <14858335+0b1000@users.noreply.github.com>
+---
+ host/include/esp_kernel_port.h | 8 ++++++++
+ host/main.c                    | 6 +++---
+ host/spi/esp_spi.c             | 2 +-
+ host/usb/esp_usb.c             | 2 +-
+ 4 files changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/host/include/esp_kernel_port.h b/host/include/esp_kernel_port.h
+index a1b2c3d..d4e5f6a 100644
+--- a/host/include/esp_kernel_port.h
++++ b/host/include/esp_kernel_port.h
+@@ -365,4 +365,12 @@ void CFG80211_RX_ASSOC_RESP(struct net_device *dev,
+   #define del_timer timer_delete
+ #endif
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
++#define ESP_WQ_PERCPU		WQ_PERCPU
++#define ESP_SYSTEM_PERCPU_WQ	system_percpu_wq
++#else
++#define ESP_WQ_PERCPU		0
++#define ESP_SYSTEM_PERCPU_WQ	system_wq
++#endif
++
+ #endif
+diff --git a/host/main.c b/host/main.c
+index b1c2d3e..e4f5a6b 100644
+--- a/host/main.c
++++ b/host/main.c
+@@ -1310,7 +1310,7 @@ static void esp_queue_recovery_locked(struct esp_adapter *adapter,
+ 				      unsigned int delay_ms, bool restart_timer)
+ {
+ 	if (restart_timer)
+-		mod_delayed_work(system_wq, &adapter->fw_recovery_work,
++		mod_delayed_work(ESP_SYSTEM_PERCPU_WQ, &adapter->fw_recovery_work,
+ 				 msecs_to_jiffies(delay_ms));
+ 	else
+ 		schedule_delayed_work(&adapter->fw_recovery_work,
+@@ -4509,12 +4509,12 @@ static int __init esp_init_module(void)
+ 	 * get its turn between two batches of received acknowledgements.
+ 	 */
+ 	adapter->if_rx_workqueue =
+-		alloc_workqueue("ESP_IF_RX_WORK_QUEUE", 0, 0);
++		alloc_workqueue("ESP_IF_RX_WORK_QUEUE", ESP_WQ_PERCPU, 0);
+ 	if (!adapter->if_rx_workqueue)
+ 		goto fail;
+ 
+ 	adapter->events_wq =
+-		alloc_workqueue("ESP_EVENTS_WORKQUEUE", WQ_HIGHPRI, 0);
++		alloc_workqueue("ESP_EVENTS_WORKQUEUE", WQ_HIGHPRI | ESP_WQ_PERCPU, 0);
+ 	if (!adapter->events_wq)
+ 		goto fail;
+ 
+diff --git a/host/spi/esp_spi.c b/host/spi/esp_spi.c
+index c1d2e3f..f4a5b6c 100644
+--- a/host/spi/esp_spi.c
++++ b/host/spi/esp_spi.c
+@@ -2134,7 +2134,7 @@ static int esp_spi_bind_adapter(struct esp_spi_context *context)
+ 	}
+ 	context->spi_worker = esp_spi_create_worker(context->adapter->instance_id);
+ 	context->tx_workqueue = alloc_workqueue("ESP_SPI_TX_%d",
+-					WQ_MEM_RECLAIM, 0,
++					WQ_MEM_RECLAIM | ESP_WQ_PERCPU, 0,
+ 					context->adapter->instance_id);
+ 	if (!context->spi_worker || !context->tx_workqueue) {
+ 		status = -ENOMEM;
+diff --git a/host/usb/esp_usb.c b/host/usb/esp_usb.c
+index d1e2f3a..a4b5c6d 100644
+--- a/host/usb/esp_usb.c
++++ b/host/usb/esp_usb.c
+@@ -1013,7 +1013,7 @@ static struct sk_buff *esp_usb_rx_dequeue(struct esp_adapter *adapter)
+ 	if (READ_ONCE(ctx->running) && !ctx->rx_failed && !ctx->rx_rearming) {
+ 		skb = skb_dequeue(&ctx->rx_queue);
+ 		if (skb && ctx->rx_blocked)
+-			mod_delayed_work(system_wq, &ctx->rx_work, 0);
++			mod_delayed_work(ESP_SYSTEM_PERCPU_WQ, &ctx->rx_work, 0);
+ 	}
+ 	spin_unlock_irqrestore(&ctx->rx_lock, flags);
+ 	return skb;
+-- 
+2.43.0
