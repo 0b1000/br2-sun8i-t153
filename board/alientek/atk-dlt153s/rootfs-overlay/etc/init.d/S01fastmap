@@ -1,0 +1,29 @@
+#!/bin/sh
+
+case "${1:-start}" in
+	start)
+		if ! grep -qw 'root=ubi0:rootfs' /proc/cmdline; then
+			exit 0
+		fi
+		if [ -e /dev/ubi0_1 ]; then
+			vol_name=""
+			if [ -r /sys/class/ubi/ubi0_1/name ]; then
+				vol_name="$(cat /sys/class/ubi/ubi0_1/name)"
+			fi
+			if [ "${vol_name}" != "fm_seed" ]; then
+				echo "S01fastmap: skipping /dev/ubi0_1 (name='${vol_name}', expected 'fm_seed')" >&2
+				exit 0
+			fi
+			if ! ubirmvol /dev/ubi0 -N fm_seed; then
+				echo "S01fastmap: failed to remove fm_seed volume" >&2
+				exit 0
+			fi
+		fi
+		;;
+	stop|restart)
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}" >&2
+		exit 1
+		;;
+esac

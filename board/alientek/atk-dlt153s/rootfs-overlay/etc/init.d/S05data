@@ -1,0 +1,27 @@
+#!/bin/sh
+
+case "${1:-start}" in
+	start)
+		if ! grep -qw 'root=ubi0:rootfs' /proc/cmdline; then
+			exit 0
+		fi
+		mkdir -p /data
+		if ! mountpoint -q /data; then
+			mount -t ubifs ubi0:data /data || \
+				echo "S05data: warning: failed to mount ubi0:data on /data" >&2
+		fi
+		;;
+	stop)
+		if mountpoint -q /data; then
+			umount /data || true
+		fi
+		;;
+	restart)
+		"$0" stop
+		"$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}" >&2
+		exit 1
+		;;
+esac
