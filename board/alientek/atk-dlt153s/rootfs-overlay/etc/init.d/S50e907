@@ -1,0 +1,43 @@
+#!/bin/sh
+
+RPROC="/sys/class/remoteproc/remoteproc0"
+FW_NAME="amp_rv0.bin"
+FW_PATH="/lib/firmware/${FW_NAME}"
+
+stop_rproc() {
+	if [ -r "${RPROC}/state" ] && [ -w "${RPROC}/state" ]; then
+		if [ "$(cat "${RPROC}/state")" = "running" ]; then
+			echo stop > "${RPROC}/state" || \
+				echo "S50e907: failed to stop ${RPROC}" >&2
+		fi
+	fi
+}
+
+start_rproc() {
+	[ -f "${FW_PATH}" ] || exit 0
+	[ -r "${RPROC}/state" ] && [ -w "${RPROC}/state" ] || exit 0
+	if [ "$(cat "${RPROC}/state")" = "offline" ]; then
+		if [ -w "${RPROC}/firmware" ]; then
+			echo "${FW_NAME}" > "${RPROC}/firmware"
+		fi
+		echo start > "${RPROC}/state" || \
+			echo "S50e907: failed to start ${RPROC} with ${FW_NAME}" >&2
+	fi
+}
+
+case "${1:-start}" in
+	start)
+		start_rproc
+		;;
+	stop)
+		stop_rproc
+		;;
+	restart)
+		stop_rproc
+		start_rproc
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}" >&2
+		exit 1
+		;;
+esac
