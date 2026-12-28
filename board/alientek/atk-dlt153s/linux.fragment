@@ -4,11 +4,11 @@
 # - SoC core drivers with Kconfig default ARCH_SUNXI / MACH_SUN8I / y
 #   (SUN8I_T153_CCU*, PINCTRL_SUN8I_T153*, DWMAC_SUN55I, SUN6I_MSGBOX,
 #   RTC_DRV_SUN6I, MTD_OF_PARTS, UBIFS_FS_{LZO,ZLIB}, GPIO_CDEV) are omitted.
-# - This fragment holds Buildroot-specific built-in (=y) policy and rootfs
-#   dependencies; Armbian keeps its own =m policy in
-#   <armbian-build>/config/sources/families/sun8i-t153.conf.
+# - This fragment holds Buildroot-specific built-in (=y) boot/core policy and
+#   modular (=m) non-core peripherals (auto-loaded by eudev, aligned with
+#   Armbian's <armbian-build>/config/sources/families/sun8i-t153.conf).
 # - Entries that currently overlap sunxi_defconfig are kept intentionally as
-#   a policy lock so upstream sunxi_defconfig changes cannot turn them into =m.
+#   a policy lock so upstream sunxi_defconfig changes cannot flip them.
 
 # Boot & rootfs (built-in for initramfs/busybox without udev)
 CONFIG_BLK_DEV_INITRD=y
@@ -32,9 +32,9 @@ CONFIG_UBIFS_FS=y
 CONFIG_STMMAC_ETH=y
 CONFIG_MOTORCOMM_PHY=y
 CONFIG_CAN=y
-CONFIG_CAN_DEV=y
-CONFIG_CAN_M_CAN=y
-CONFIG_CAN_M_CAN_PLATFORM=y
+CONFIG_CAN_DEV=m
+CONFIG_CAN_M_CAN=m
+CONFIG_CAN_M_CAN_PLATFORM=m
 
 # Wireless & Bluetooth (for esp-hosted-linux)
 CONFIG_WIRELESS=y
@@ -48,15 +48,15 @@ CONFIG_SND_SOC=y
 CONFIG_SND_SUN4I_I2S=y
 CONFIG_SND_SIMPLE_CARD=y
 CONFIG_SND_SOC_ES8389=y
-CONFIG_SND_USB_AUDIO=y
+CONFIG_SND_USB_AUDIO=m
 
 # E907 Remoteproc & RPMsg
 CONFIG_MAILBOX=y
 CONFIG_REMOTEPROC=y
 CONFIG_SUN8I_T153_RPROC=y
-CONFIG_RPMSG_VIRTIO=y
-CONFIG_RPMSG_CHAR=y
-CONFIG_RPMSG_CTRL=y
+CONFIG_RPMSG_VIRTIO=m
+CONFIG_RPMSG_CHAR=m
+CONFIG_RPMSG_CTRL=m
 
 # Board peripherals & software reboot-mode (reboot efex -> BROM FEL)
 CONFIG_DMA_SUN6I=y
@@ -64,7 +64,7 @@ CONFIG_SUNXI_WATCHDOG=y
 CONFIG_NVMEM_SUNXI_SID=y
 CONFIG_SUN8I_THERMAL=y
 CONFIG_HW_RANDOM=y
-CONFIG_CRYPTO_DEV_SUN8I_CE=y
+CONFIG_CRYPTO_DEV_SUN8I_CE=m
 CONFIG_CRYPTO_DEV_SUN8I_CE_TRNG=y
 CONFIG_RTC_DRV_PCF8563=y
 CONFIG_EEPROM_AT24=y
@@ -80,24 +80,24 @@ CONFIG_NVMEM_REBOOT_MODE=y
 # Display (RGB, LVDS, MIPI DSI)
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_DRM_SUN4I=y
-CONFIG_DRM_SUN6I_DSI=y
-CONFIG_DRM_XFZ1986=y
-CONFIG_PHY_SUN8I_T153_DSI_COMBOPHY=y
+CONFIG_DRM_SUN6I_DSI=m
+CONFIG_DRM_XFZ1986=m
+CONFIG_PHY_SUN8I_T153_DSI_COMBOPHY=m
 CONFIG_DRM_PANEL_SIMPLE=y
-CONFIG_DRM_PANEL_LVDS=y
-CONFIG_DRM_PANEL_HIMAX_HX8394=y
-CONFIG_DRM_PANEL_ILITEK_ILI9881C=y
+CONFIG_DRM_PANEL_LVDS=m
+CONFIG_DRM_PANEL_HIMAX_HX8394=m
+CONFIG_DRM_PANEL_ILITEK_ILI9881C=m
 CONFIG_BACKLIGHT_PWM=y
-CONFIG_HID_MULTITOUCH=y
+CONFIG_HID_MULTITOUCH=m
 CONFIG_TOUCHSCREEN_GOODIX=y
 
 # Input (USB gamepads / XInput / Nintendo Switch Pro)
-CONFIG_INPUT_JOYDEV=y
+CONFIG_INPUT_JOYDEV=m
 CONFIG_INPUT_JOYSTICK=y
-CONFIG_JOYSTICK_XPAD=y
+CONFIG_JOYSTICK_XPAD=m
 CONFIG_JOYSTICK_XPAD_FF=y
 CONFIG_JOYSTICK_XPAD_LEDS=y
-CONFIG_HID_NINTENDO=y
+CONFIG_HID_NINTENDO=m
 
 # 2D Graphics Accelerator (G2D) & USB Video Class (UVC)
 CONFIG_MEDIA_SUPPORT=y
@@ -105,5 +105,5 @@ CONFIG_MEDIA_CAMERA_SUPPORT=y
 CONFIG_MEDIA_PLATFORM_SUPPORT=y
 CONFIG_MEDIA_USB_SUPPORT=y
 CONFIG_V4L_MEM2MEM_DRIVERS=y
-CONFIG_VIDEO_SUN8I_G2D=y
-CONFIG_USB_VIDEO_CLASS=y
+CONFIG_VIDEO_SUN8I_G2D=m
+CONFIG_USB_VIDEO_CLASS=m
