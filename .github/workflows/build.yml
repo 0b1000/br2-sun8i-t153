@@ -147,6 +147,7 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
           STAMP: ${{ steps.meta.outputs.stamp }}
           LINUX_VER: ${{ steps.meta.outputs.linux_ver }}
