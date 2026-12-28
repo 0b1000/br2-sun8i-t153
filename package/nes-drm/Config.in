@@ -1,0 +1,16 @@
+config BR2_PACKAGE_NES_DRM
+	bool "nes-drm"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_USE_MMU
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_ALSA_LIB_PCM
+	help
+	  Minimal Linux NES emulator frontend wrapping libretro-fceumm
+	  directly on DRM dumb buffer / fbdev, ALSA, and evdev (no
+	  SDL2/X11/Wayland dependencies). Supply your own .nes ROMs.
+
+	  https://github.com/0b1000/nes-drm
+
+comment "nes-drm needs a toolchain w/ threads"
+	depends on BR2_USE_MMU
+	depends on !BR2_TOOLCHAIN_HAS_THREADS

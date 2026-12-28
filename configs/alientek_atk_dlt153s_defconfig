@@ -75,6 +75,7 @@ BR2_PACKAGE_LRZSZ=y
 # flash_erase, mtdinfo, nandwrite, ubiattach, ubiformat, ubimkvol, ubirmvol
 # (used by S01fastmap) and ubiupdatevol are all default y in package/mtd/Config.in.
 BR2_PACKAGE_MTD=y
+BR2_PACKAGE_NES_DRM=y
 BR2_PACKAGE_USBUTILS=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_WPA_SUPPLICANT=y
